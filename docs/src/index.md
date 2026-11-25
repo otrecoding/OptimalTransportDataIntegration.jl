@@ -179,19 +179,38 @@ to obtain a recoded version of variable ``Y`` for database ``B`` and ``Z`` for
 database ``A``. The [`accuracy`](@ref) function can be used to verify the quality
 of the method. It gives you the error on ``Y``, ``Z`` and both outcomes.
 
-Methods available as `otrecod` second argument are listed below with their paper names from
-[*Optimal transport for statistical matching*](https://hal.science/hal-05517603):
+The package provides two optimal-transport recoding methods, each with a
+dedicated guide: [transport within a data source](@ref "joint_ot_within_base.md")
+and [transport between data sources](@ref "joint_ot_between_bases.md"). Their
+variants are documented below and in the linked API references. Paper names
+refer to [*Optimal transport for statistical matching*](https://hal.science/hal-05517603).
 
-- [`JointOTWithinBase`](@ref): Regularized OT matching of covariate-outcome distributions within each dataset. **Paper:** JDOT-wi-r.
-- [`SimpleLearning`](@ref): Two supervised neural networks predict each missing outcome from the observed covariates. **Paper:** Simple learning.
-- [`JointOTBetweenBases`](@ref): Regularized unbalanced OT matching of covariate-outcome distributions between datasets. **Paper:** JDOT-be-r-un.
-- [`JointOTBetweenBasesDiscreteOrdered`](@ref): Categorical-outcome variant of between-bases OT, using one-hot outcomes and prediction-loss refinement. **Paper:** no separate name; an implementation variant of JDOT-be-r-un.
-- [`JointOTBetweenBasesWithPredictors`](@ref): Alternates between transport and neural-network prediction using covariates and observed outcomes. **Paper:** JDOT-be-xyz.
-- [`JointOTBetweenBasesJDOT`](@ref): Jointly learns outcome predictors and two outcome-specific transport plans between datasets. **Paper:** JDOT-base.
-- [`JointOTDABetweenBasesCovariables`](@ref): Matches covariate distributions with OT, then trains predictors on transported covariates. **Paper:** OTDA baryFit.
-- [`JointOTDABetweenBasesOutcomes`](@ref): Transports outcome class proportions with a covariate-based OT plan. **Paper:** OTDA labelProp.
-- [`JointOTDABetweenBasesOutcomesWithPredictors`](@ref): Transports outcome labels with OT, then fits neural-network predictors. **Paper:** OTDA labelFit.
-- [`JointOTBetweenBasesWithoutOutcomes`](@ref): Matches covariates and learns outcome predictors from covariates alone. **Paper:** JDOT-be with ``Y=f(X)`` and ``Z=g(X)``.
+- **Within-base OT** ([`JointOTWithinBase`](@ref)): Regularized OT matching of
+  covariate-outcome distributions within each dataset (**JDOT-wi-r**). It
+  automatically uses the discrete or continuous covariate implementation;
+  both are described in the [within-base guide](@ref "joint_ot_within_base.md").
+- **Between-bases OT** ([`JointOTBetweenBases`](@ref)): Regularized unbalanced
+  OT for discrete covariates (**JDOT-be-r-un**), with these variants:
+  - [`JointOTBetweenBasesDiscreteOrdered`](@ref): One-hot categorical outcomes
+    and prediction-loss refinement; an implementation variant of JDOT-be-r-un.
+  - [`JointOTBetweenBasesWithPredictors`](@ref): Alternates OT with neural-network
+    prediction for discrete or continuous covariates (**JDOT-be-xyz**).
+  - [`JointOTBetweenBasesJDOT`](@ref): Jointly learns outcome predictors and
+    outcome-specific transport plans for continuous data (**JDOT-base**).
+  - [`JointOTDABetweenBasesCovariables`](@ref): Aligns covariate distributions
+    with OT, then trains predictors on transported covariates (**OTDA baryFit**).
+  - [`JointOTDABetweenBasesOutcomes`](@ref): Transports outcome class
+    proportions using a covariate-based OT plan (**OTDA labelProp**).
+  - [`JointOTDABetweenBasesOutcomesWithPredictors`](@ref): Combines outcome
+    alignment with neural-network predictors (**OTDA labelFit**).
+  - [`JointOTBetweenBasesWithoutOutcomes`](@ref): Matches covariates and learns
+    outcome predictors from covariates alone (JDOT-be with ``Y=f(X)`` and
+    ``Z=g(X)``).
+
+For implementation details and method parameters, see the [between-bases
+guide](@ref "joint_ot_between_bases.md"). [`SimpleLearning`](@ref) is also
+available as a non-OT baseline, using two supervised neural networks to predict
+the missing outcomes (**Simple learning**).
 
 ## Simulation data generation
 
