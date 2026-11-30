@@ -121,6 +121,7 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
     @test_throws ArgumentError tune_alpha_weights(; epochs = 0)
     @test_throws ArgumentError tune_alpha_weights(; alpha1_grid = Float64[])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [-1.0])
+    @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [0.01], initial_alpha2 = 0.0)
 
     for scenario in 1:2
         Random.seed!(314159 + scenario - 1)
@@ -144,17 +145,41 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
     print_validation_scores(scores, 314159; io = io)
     output = String(take!(io))
     @test occursin("Scenario 1", output) && occursin("Scenario 2", output)
-    @test length(collect(eachmatch(r"Selected:", output))) == 2
+    @test length(collect(eachmatch(r"Sequential selection:", output))) == 2
+    @test length(collect(eachmatch(r"Overall selection:", output))) == 2
     @test occursin("independent simulations", output)
     for scenario in 1:2
         rows = scores[scores.scenario .== scenario, :]
         best = rows[argmax(rows.accuracy), :]
         @test occursin(
-            @sprintf("Selected: alpha1=%.3g alpha2=%.3g (validation accuracy=%.6f)",
-                best.alpha1, best.alpha2, best.accuracy),
+            @sprintf("Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)",
+                best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy),
             output,
         )
     end
+
+    synthetic = DataFrame(
+        scenario = repeat([1, 2], inner = 4),
+        alpha1 = repeat([0.25, 0.25, 0.5, 0.5], 2),
+        alpha2 = repeat([0.0, 0.01, 0.0, 0.01], 2),
+        accuracy_yb = [0.7, 0.95, 0.8, 0.2, 0.8, 0.6, 0.8, 0.9],
+        accuracy_za = [0.5, 0.8, 0.4, 0.9, 0.4, 0.7, 0.3, 0.8],
+        accuracy = [0.6, 0.875, 0.6, 0.55, 0.6, 0.65, 0.55, 0.85],
+    )
+    io = IOBuffer()
+    print_validation_scores(synthetic, 314159; io = io)
+    output = String(take!(io))
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0): alpha1=0.5, YB=0.800000", output)
+    @test occursin("Stage 2 (maximize ZA accuracy; fixed alpha1=0.5): alpha2=0.01, ZA=0.900000", output)
+    @test occursin("Sequential selection: alpha1=0.5 alpha2=0.01 (YB=0.200000 ZA=0.900000 overall=0.550000)", output)
+    @test occursin("Overall selection: alpha1=0.25 alpha2=0.01 (YB=0.950000 ZA=0.800000 overall=0.875000)", output)
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0): alpha1=0.25, YB=0.800000", output)
+    @test occursin("Sequential selection: alpha1=0.25 alpha2=0.01 (YB=0.600000 ZA=0.700000 overall=0.650000)", output)
+    @test occursin("Overall selection: alpha1=0.5 alpha2=0.01 (YB=0.900000 ZA=0.800000 overall=0.850000)", output)
+    io = IOBuffer()
+    print_validation_scores(synthetic, 314159; initial_alpha2 = 0.01, io = io)
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0.01): alpha1=0.25, YB=0.950000", String(take!(io)))
+    @test_throws ArgumentError print_validation_scores(synthetic, 314159; initial_alpha2 = 1.0, io = IOBuffer())
 end
 
 params = DataParameters(nA = 1000, nB = 1000)
