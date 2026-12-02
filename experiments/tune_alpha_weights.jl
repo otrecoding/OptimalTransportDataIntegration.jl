@@ -1,17 +1,22 @@
+using Distributed
 using DataFrames
 using OptimalTransportDataIntegration
 using Printf
 using Random
 using Statistics
 
+const TUNING_ALPHA1_GRID = [0.25, 0.5, 1.0, 2.0, 4.0]
+const TUNING_ALPHA2_GRID = [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
+
 function tune_alpha_weights(;
         params = DataParameters(),
         nsimulations = 100,
         validation_seed = 20261123,
-        alpha1_grid = [0.25, 0.5, 1.0, 2.0, 4.0],
-        alpha2_grid = [0.0, 0.00001, 0.0001, 0.001, 0.01],
+        alpha1_grid = TUNING_ALPHA1_GRID,
+        alpha2_grid = TUNING_ALPHA2_GRID,
         deltas = [0.0, 0.25],
         initial_alpha2 = 0.0,
+        workers = 0,
         iterations = 10,
         epochs = 1000,
         batchsize = 64,
@@ -29,39 +34,74 @@ function tune_alpha_weights(;
         throw(ArgumentError("deltas must contain finite nonnegative values"))
     initial_alpha2 in alpha2_grid ||
         throw(ArgumentError("initial_alpha2 must be included in alpha2_grid"))
+    workers >= 0 || throw(ArgumentError("workers must be nonnegative"))
 
     scores = DataFrame(
         scenario = Int[], delta = Float64[], alpha1 = Float64[], alpha2 = Float64[],
         accuracy_yb = Float64[], accuracy_za = Float64[], accuracy = Float64[]
     )
 
+    validation_data = Dict{Tuple{Int, Float64}, Vector{DataFrame}}()
+    training_seeds = Dict{Tuple{Int, Float64}, Vector{UInt64}}()
     for scenario in 1:2, delta in deltas
         Random.seed!(validation_seed + scenario - 1)
         generator = DiscreteDataGenerator(
             params; scenario = scenario, delta = delta,
             noise_rng = MersenneTwister(validation_seed + scenario - 1)
         )
-        validation_data = [generate(generator) for _ in 1:nsimulations]
-        training_seeds = rand(MersenneTwister(validation_seed + scenario - 1), UInt64, nsimulations)
-
-        for alpha1 in alpha1_grid, alpha2 in alpha2_grid
-            method = JointOTBetweenBasesWithPredictors(;
-                alpha1 = alpha1, alpha2 = alpha2, reg = 0.0, iterations = iterations,
-                epochs = epochs, batchsize = batchsize, hidden_layer_size = hidden_layer_size,
-                learning_rate = learning_rate
-            )
-            metrics = Tuple{Float64, Float64, Float64}[]
-            for (i, data) in enumerate(validation_data)
-                Random.seed!(training_seeds[i])
-                push!(metrics, accuracy(otrecod(data, method)))
-            end
-            push!(scores, (
-                scenario, delta, alpha1, alpha2,
-                mean(first.(metrics)), mean(getindex.(metrics, 2)), mean(last.(metrics))
-            ))
-        end
+        validation_data[(scenario, delta)] = [generate(generator) for _ in 1:nsimulations]
+        training_seeds[(scenario, delta)] =
+            rand(MersenneTwister(validation_seed + scenario - 1), UInt64, nsimulations)
     end
 
+    candidate_jobs = [
+        (scenario, delta, alpha1, alpha2)
+        for scenario in 1:2, delta in deltas, alpha1 in alpha1_grid, alpha2 in alpha2_grid
+    ]
+    score_candidate = job -> begin
+        scenario, delta, alpha1, alpha2 = job
+        method = JointOTBetweenBasesWithPredictors(;
+            alpha1 = alpha1, alpha2 = alpha2, reg = 0.0, iterations = iterations,
+            epochs = epochs, batchsize = batchsize, hidden_layer_size = hidden_layer_size,
+            learning_rate = learning_rate
+        )
+        metrics = Tuple{Float64, Float64, Float64}[]
+        for (i, data) in enumerate(validation_data[(scenario, delta)])
+            Random.seed!(training_seeds[(scenario, delta)][i])
+            push!(metrics, accuracy(otrecod(data, method)))
+        end
+        (
+            scenario = scenario,
+            delta = delta,
+            alpha1 = alpha1,
+            alpha2 = alpha2,
+            accuracy_yb = mean(first.(metrics)),
+            accuracy_za = mean(getindex.(metrics, 2)),
+            accuracy = mean(last.(metrics)),
+        )
+    end
+
+    candidate_scores = if workers == 0
+        map(score_candidate, candidate_jobs)
+    else
+        project_file = joinpath(dirname(@__DIR__), "Project.toml")
+        added_workers = addprocs(workers; exeflags = "--project=$(dirname(project_file))")
+        try
+            for worker in added_workers
+                remotecall_fetch(
+                    Core.eval, worker, Main,
+                    :(using OptimalTransportDataIntegration, Random, Statistics)
+                )
+                worker_project = remotecall_fetch(Core.eval, worker, Main, :(Base.active_project()))
+                worker_project == project_file ||
+                    error("Worker $worker loaded unexpected project: $worker_project")
+            end
+            pmap(score_candidate, WorkerPool(added_workers), candidate_jobs)
+        finally
+            rmprocs(added_workers)
+        end
+    end
+    append!(scores, candidate_scores)
     return scores
 end
 
@@ -96,11 +136,12 @@ function print_validation_scores(scores, validation_seed; initial_alpha2 = 0.0, 
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
-    length(ARGS) <= 4 || error("Usage: julia --project experiments/tune_alpha_weights.jl [nsimulations] [validation_seed] [sample_size] [initial_alpha2]")
+    length(ARGS) <= 5 || error("Usage: julia --project experiments/tune_alpha_weights.jl [nsimulations] [validation_seed] [sample_size] [initial_alpha2] [workers]")
     nsimulations = 100
     validation_seed = 20261123
     sample_size = 1000
     initial_alpha2 = 0.0
+    workers = min(4, max(1, Sys.CPU_THREADS - 1))
     if length(ARGS) >= 1
         nsimulations = parse(Int, ARGS[1])
     end
@@ -113,9 +154,12 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     if length(ARGS) >= 4
         initial_alpha2 = parse(Float64, ARGS[4])
     end
+    if length(ARGS) >= 5
+        workers = parse(Int, ARGS[5])
+    end
     sample_size >= 2 || throw(ArgumentError("sample_size must be at least 2"))
     params = DataParameters(nA = sample_size, nB = sample_size)
     scores = tune_alpha_weights(; params = params, nsimulations = nsimulations,
-        validation_seed = validation_seed, initial_alpha2 = initial_alpha2)
+        validation_seed = validation_seed, initial_alpha2 = initial_alpha2, workers = workers)
     print_validation_scores(scores, validation_seed; initial_alpha2 = initial_alpha2)
 end

@@ -1,6 +1,7 @@
 using Aqua
 using CSV
 using DataFrames
+using Distributed
 using Documenter
 using Distances
 using OptimalTransportDataIntegration
@@ -160,6 +161,12 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
     @test_throws ArgumentError tune_alpha_weights(; alpha1_grid = Float64[])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [-1.0])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [0.01], initial_alpha2 = 0.0)
+    @test TUNING_ALPHA1_GRID == [0.25, 0.5, 1.0, 2.0, 4.0]
+    @test TUNING_ALPHA2_GRID == [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
+    @test scores == tune_alpha_weights(; options..., workers = 0)
+    parallel_scores = tune_alpha_weights(; options..., workers = 2)
+    @test parallel_scores == scores
+    @test nprocs() == 1
 
     for scenario in 1:2, delta in (0.0, 0.25)
         Random.seed!(314159 + scenario - 1)
