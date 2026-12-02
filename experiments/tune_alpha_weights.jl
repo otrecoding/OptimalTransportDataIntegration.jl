@@ -10,6 +10,7 @@ function tune_alpha_weights(;
         validation_seed = 20261123,
         alpha1_grid = [0.25, 0.5, 1.0, 2.0, 4.0],
         alpha2_grid = [0.0, 0.00001, 0.0001, 0.001, 0.01],
+        deltas = [0.0, 0.25],
         initial_alpha2 = 0.0,
         iterations = 10,
         epochs = 1000,
@@ -24,17 +25,22 @@ function tune_alpha_weights(;
         throw(ArgumentError("alpha1_grid must contain finite nonnegative weights"))
     !isempty(alpha2_grid) && all(x -> isfinite(x) && x >= 0, alpha2_grid) ||
         throw(ArgumentError("alpha2_grid must contain finite nonnegative weights"))
+    !isempty(deltas) && all(x -> isfinite(x) && x >= 0, deltas) ||
+        throw(ArgumentError("deltas must contain finite nonnegative values"))
     initial_alpha2 in alpha2_grid ||
         throw(ArgumentError("initial_alpha2 must be included in alpha2_grid"))
 
     scores = DataFrame(
-        scenario = Int[], alpha1 = Float64[], alpha2 = Float64[],
+        scenario = Int[], delta = Float64[], alpha1 = Float64[], alpha2 = Float64[],
         accuracy_yb = Float64[], accuracy_za = Float64[], accuracy = Float64[]
     )
 
-    for scenario in 1:2
+    for scenario in 1:2, delta in deltas
         Random.seed!(validation_seed + scenario - 1)
-        generator = DiscreteDataGenerator(params; scenario = scenario)
+        generator = DiscreteDataGenerator(
+            params; scenario = scenario, delta = delta,
+            noise_rng = MersenneTwister(validation_seed + scenario - 1)
+        )
         validation_data = [generate(generator) for _ in 1:nsimulations]
         training_seeds = rand(MersenneTwister(validation_seed + scenario - 1), UInt64, nsimulations)
 
@@ -50,7 +56,7 @@ function tune_alpha_weights(;
                 push!(metrics, accuracy(otrecod(data, method)))
             end
             push!(scores, (
-                scenario, alpha1, alpha2,
+                scenario, delta, alpha1, alpha2,
                 mean(first.(metrics)), mean(getindex.(metrics, 2)), mean(last.(metrics))
             ))
         end
@@ -62,8 +68,8 @@ end
 function print_validation_scores(scores, validation_seed; initial_alpha2 = 0.0, io = stdout)
     println(io, "Validation accuracy only; use independent simulations for final evaluation.")
     println(io, "Validation seeds: scenario 1 = $validation_seed, scenario 2 = $(validation_seed + 1)")
-    for scenario in 1:2
-        rows = scores[scores.scenario .== scenario, :]
+    for scenario in 1:2, delta in sort(unique(scores.delta))
+        rows = scores[(scores.scenario .== scenario) .& (scores.delta .== delta), :]
         first_stage = rows[rows.alpha2 .== initial_alpha2, :]
         isempty(first_stage) && throw(ArgumentError("initial_alpha2 must be present in each scenario"))
         first_best = first_stage[argmax(first_stage.accuracy_yb), :]
@@ -71,7 +77,7 @@ function print_validation_scores(scores, validation_seed; initial_alpha2 = 0.0, 
         second_best = second_stage[argmax(second_stage.accuracy_za), :]
         best = rows[argmax(rows.accuracy), :]
 
-        println(io, "\nScenario $scenario")
+        println(io, "\nScenario $scenario, delta=$delta")
         println(io, "alpha1\talpha2\taccuracy_yb\taccuracy_za\toverall_accuracy")
         for row in eachrow(rows)
             @printf(io, "%.3g\t%.3g\t%.6f\t%.6f\t%.6f\n",
