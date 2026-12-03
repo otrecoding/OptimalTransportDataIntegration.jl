@@ -139,6 +139,7 @@ end
 end
 
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
+include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
 
 @testset "Alpha weight validation search" begin
     params = DataParameters(nA = 40, nB = 40)
@@ -235,6 +236,33 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
     print_validation_scores(synthetic, 314159; initial_alpha2 = 0.01, io = io)
     @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0.01): alpha1=0.25, YB=0.950000", String(take!(io)))
     @test_throws ArgumentError print_validation_scores(synthetic, 314159; initial_alpha2 = 1.0, io = IOBuffer())
+end
+
+@testset "Alpha axis validation searches" begin
+    params = DataParameters(nA = 40, nB = 40)
+    options = (
+        params = params, nsimulations = 1, validation_seed = 271828,
+        alpha1_grid = [0.25, 0.5], alpha2_grid = [0.0, 0.00001],
+        deltas = [0.0, 0.25],
+        iterations = 2, epochs = 1, batchsize = 32,
+    )
+    results = tune_alpha_axes(; options...)
+    @test size(results.alpha2_for_za, 1) == 8
+    @test size(results.alpha1_for_yb, 1) == 8
+    @test all(iszero, results.alpha2_for_za.alpha1)
+    @test all(iszero, results.alpha1_for_yb.alpha2)
+    @test sort(unique(results.alpha2_for_za.alpha2)) == [0.0, 0.00001]
+    @test sort(unique(results.alpha1_for_yb.alpha1)) == [0.25, 0.5]
+    @test results == tune_alpha_axes(; options..., workers = 2)
+    @test nprocs() == 1
+
+    io = IOBuffer()
+    print_alpha_axis_results(results; io = io)
+    output = String(take!(io))
+    @test occursin("Fix alpha1=0; maximize ZA accuracy", output)
+    @test occursin("Fix alpha2=0; maximize YB accuracy", output)
+    @test occursin("Selected for scenario 2, delta=0.25", output)
+    @test occursin("overall=", output)
 end
 
 params = DataParameters(nA = 1000, nB = 1000)
