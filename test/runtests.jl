@@ -1,6 +1,7 @@
 using Aqua
 using CSV
 using DataFrames
+using Distributed
 using Documenter
 using Distances
 using OptimalTransportDataIntegration
@@ -101,41 +102,93 @@ end
     end
 end
 
+@testset "Discrete generator Z noise" begin
+    params = DataParameters(nA = 160, nB = 160)
+    seed = 73129
+    for scenario in 1:2
+        Random.seed!(seed)
+        default_generator = DiscreteDataGenerator(params; scenario = scenario)
+        default_data = generate(default_generator)
+
+        Random.seed!(seed)
+        zero_generator = DiscreteDataGenerator(
+            params; scenario = scenario, delta = 0.0, noise_rng = MersenneTwister(seed)
+        )
+        zero_data = generate(zero_generator)
+        @test zero_data == default_data
+
+        Random.seed!(seed)
+        noisy_generator = DiscreteDataGenerator(
+            params; scenario = scenario, delta = 0.25, noise_rng = MersenneTwister(seed)
+        )
+        noisy_data = generate(noisy_generator)
+        @test noisy_data[!, names(noisy_data, r"^X")] == default_data[!, names(default_data, r"^X")]
+        @test noisy_data.Y == default_data.Y
+        @test any(noisy_data.Z .!= default_data.Z)
+        @test noisy_generator.binsYA == default_generator.binsYA
+        @test noisy_generator.binsYB == default_generator.binsYB
+        if scenario == 1
+            @test noisy_generator.binsZA == noisy_generator.binsZB
+        else
+            @test noisy_generator.binsZA != noisy_generator.binsZB
+            @test any(noisy_data.Z[noisy_data.database .== 1] .!= default_data.Z[default_data.database .== 1])
+            @test any(noisy_data.Z[noisy_data.database .== 2] .!= default_data.Z[default_data.database .== 2])
+        end
+    end
+    @test_throws ArgumentError DiscreteDataGenerator(params; delta = -0.1)
+end
+
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
+include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
 
 @testset "Alpha weight validation search" begin
     params = DataParameters(nA = 40, nB = 40)
     options = (
         params = params, nsimulations = 1, validation_seed = 314159,
-        alpha_grid = [0.001, 10.0], iterations = 2, epochs = 1, batchsize = 32,
+        alpha1_grid = [0.0, 0.1, 4.0], alpha2_grid = [0.0, 0.00001],
+        deltas = [0.0, 0.25],
+        iterations = 2, epochs = 1, batchsize = 32,
     )
     scores = tune_alpha_weights(; options...)
-    @test size(scores, 1) == 8
+    @test size(scores, 1) == 24
     @test scores == tune_alpha_weights(; options...)
     @test all(x -> 0 <= x <= 1, scores.accuracy)
+    @test sort(unique(scores.alpha1)) == [0.0, 0.1, 4.0]
+    @test sort(unique(scores.alpha2)) == [0.0, 0.00001]
+    @test sort(unique(scores.delta)) == [0.0, 0.25]
     @test_throws ArgumentError tune_alpha_weights(; nsimulations = 0)
     @test_throws ArgumentError tune_alpha_weights(; iterations = 1)
     @test_throws ArgumentError tune_alpha_weights(; epochs = 0)
+    @test_throws ArgumentError tune_alpha_weights(; alpha1_grid = Float64[])
+    @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [-1.0])
+    @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [0.01], initial_alpha2 = 0.0)
+    @test length(TUNING_ALPHA1_GRID) == 41
+    @test TUNING_ALPHA1_GRID ≈ [i / 10 for i in 0:40]
+    @test first(TUNING_ALPHA1_GRID) == 0.0 && last(TUNING_ALPHA1_GRID) == 4.0
+    @test TUNING_ALPHA2_GRID == [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
+    @test scores == tune_alpha_weights(; options..., workers = 0)
+    parallel_scores = tune_alpha_weights(; options..., workers = 2)
+    @test parallel_scores == scores
+    @test nprocs() == 1
 
-    scenario1 = scores[scores.scenario .== 1, :]
-    score(a, b) = only(scenario1.accuracy[(scenario1.alpha1 .== a) .& (scenario1.alpha2 .== b)])
-    @test score(0.001, 0.001) != score(0.001, 10.0)
-    @test score(0.001, 0.001) != score(10.0, 0.001)
-
-    for scenario in 1:2
+    for scenario in 1:2, delta in (0.0, 0.25)
         Random.seed!(314159 + scenario - 1)
-        generator = DiscreteDataGenerator(params; scenario = scenario)
+        generator = DiscreteDataGenerator(
+            params; scenario = scenario, delta = delta,
+            noise_rng = MersenneTwister(314159 + scenario - 1)
+        )
         data = generate(generator)
         method = JointOTBetweenBasesWithPredictors(
-            alpha1 = 0.001, alpha2 = 10.0, reg = 0.0, iterations = 2,
+            alpha1 = 0.1, alpha2 = 0.00001, reg = 0.0, iterations = 2,
             epochs = 1, batchsize = 32
         )
         training_seeds = rand(MersenneTwister(314159 + scenario - 1), UInt64, 1)
         Random.seed!(training_seeds[1])
         expected = accuracy(otrecod(data, method))
         row = only(eachrow(scores[
-            (scores.scenario .== scenario) .& (scores.alpha1 .== 0.001) .&
-                (scores.alpha2 .== 10.0), :
+            (scores.scenario .== scenario) .& (scores.delta .== delta) .&
+                (scores.alpha1 .== 0.1) .&
+                (scores.alpha2 .== 0.00001), :
         ]))
         @test [row.accuracy_yb, row.accuracy_za, row.accuracy] ≈ collect(expected)
     end
@@ -143,18 +196,89 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
     io = IOBuffer()
     print_validation_scores(scores, 314159; io = io)
     output = String(take!(io))
-    @test occursin("Scenario 1", output) && occursin("Scenario 2", output)
-    @test length(collect(eachmatch(r"Selected:", output))) == 2
+    @test occursin("Scenario 1, delta=0.0", output) && occursin("Scenario 2, delta=0.25", output)
+    @test length(collect(eachmatch(r"Sequential selection:", output))) == 4
+    @test length(collect(eachmatch(r"Overall selection:", output))) == 4
     @test occursin("independent simulations", output)
-    for scenario in 1:2
-        rows = scores[scores.scenario .== scenario, :]
+    for scenario in 1:2, delta in (0.0, 0.25)
+        rows = scores[(scores.scenario .== scenario) .& (scores.delta .== delta), :]
         best = rows[argmax(rows.accuracy), :]
         @test occursin(
-            @sprintf("Selected: alpha1=%.3g alpha2=%.3g (validation accuracy=%.6f)",
-                best.alpha1, best.alpha2, best.accuracy),
+            @sprintf("Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)",
+                best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy),
             output,
         )
     end
+
+    synthetic_base = DataFrame(
+        scenario = repeat([1, 2], inner = 4),
+        alpha1 = repeat([0.25, 0.25, 0.5, 0.5], 2),
+        alpha2 = repeat([0.0, 0.01, 0.0, 0.01], 2),
+        accuracy_yb = [0.7, 0.95, 0.8, 0.2, 0.8, 0.6, 0.8, 0.9],
+        accuracy_za = [0.5, 0.8, 0.4, 0.9, 0.4, 0.7, 0.3, 0.8],
+        accuracy = [0.6, 0.875, 0.6, 0.55, 0.6, 0.65, 0.55, 0.85],
+    )
+    synthetic = vcat(
+        transform(copy(synthetic_base), :scenario => (_ -> fill(0.0, nrow(synthetic_base))) => :delta),
+        transform(copy(synthetic_base), :scenario => (_ -> fill(0.25, nrow(synthetic_base))) => :delta),
+    )
+    io = IOBuffer()
+    print_validation_scores(synthetic, 314159; io = io)
+    output = String(take!(io))
+    @test occursin("Scenario 1, delta=0.0", output)
+    @test occursin("Scenario 1, delta=0.25", output)
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0): alpha1=0.5, YB=0.800000", output)
+    @test occursin("Stage 2 (maximize ZA accuracy; fixed alpha1=0.5): alpha2=0.01, ZA=0.900000", output)
+    @test occursin("Sequential selection: alpha1=0.5 alpha2=0.01 (YB=0.200000 ZA=0.900000 overall=0.550000)", output)
+    @test occursin("Overall selection: alpha1=0.25 alpha2=0.01 (YB=0.950000 ZA=0.800000 overall=0.875000)", output)
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0): alpha1=0.25, YB=0.800000", output)
+    @test occursin("Sequential selection: alpha1=0.25 alpha2=0.01 (YB=0.600000 ZA=0.700000 overall=0.650000)", output)
+    @test occursin("Overall selection: alpha1=0.5 alpha2=0.01 (YB=0.900000 ZA=0.800000 overall=0.850000)", output)
+    io = IOBuffer()
+    print_validation_scores(synthetic, 314159; initial_alpha2 = 0.01, io = io)
+    @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0.01): alpha1=0.25, YB=0.950000", String(take!(io)))
+    @test_throws ArgumentError print_validation_scores(synthetic, 314159; initial_alpha2 = 1.0, io = IOBuffer())
+
+    endpoints = DataFrame(
+        scenario = repeat([1, 2], inner = 4), delta = zeros(8),
+        alpha1 = repeat([0.0, 0.0, 4.0, 4.0], 2),
+        alpha2 = repeat([0.0, 0.01, 0.0, 0.01], 2),
+        accuracy_yb = repeat([0.9, 0.3, 0.4, 0.5], 2),
+        accuracy_za = repeat([0.2, 0.8, 0.3, 0.6], 2),
+        accuracy = repeat([0.55, 0.55, 0.35, 0.95], 2),
+    )
+    io = IOBuffer()
+    print_validation_scores(endpoints, 314159; io = io)
+    output = String(take!(io))
+    @test occursin("Sequential selection: alpha1=0 alpha2=0.01 (YB=0.300000 ZA=0.800000 overall=0.550000)", output)
+    @test occursin("Overall selection: alpha1=4 alpha2=0.01 (YB=0.500000 ZA=0.600000 overall=0.950000)", output)
+end
+
+@testset "Alpha axis validation searches" begin
+    params = DataParameters(nA = 40, nB = 40)
+    options = (
+        params = params, nsimulations = 1, validation_seed = 271828,
+        alpha1_grid = [0.25, 0.5], alpha2_grid = [0.0, 0.00001],
+        deltas = [0.0, 0.25],
+        iterations = 2, epochs = 1, batchsize = 32,
+    )
+    results = tune_alpha_axes(; options...)
+    @test size(results.alpha2_for_za, 1) == 8
+    @test size(results.alpha1_for_yb, 1) == 8
+    @test all(iszero, results.alpha2_for_za.alpha1)
+    @test all(iszero, results.alpha1_for_yb.alpha2)
+    @test sort(unique(results.alpha2_for_za.alpha2)) == [0.0, 0.00001]
+    @test sort(unique(results.alpha1_for_yb.alpha1)) == [0.25, 0.5]
+    @test results == tune_alpha_axes(; options..., workers = 2)
+    @test nprocs() == 1
+
+    io = IOBuffer()
+    print_alpha_axis_results(results; io = io)
+    output = String(take!(io))
+    @test occursin("Fix alpha1=0; maximize ZA accuracy", output)
+    @test occursin("Fix alpha2=0; maximize YB accuracy", output)
+    @test occursin("Selected for scenario 2, delta=0.25", output)
+    @test occursin("overall=", output)
 end
 
 params = DataParameters(nA = 1000, nB = 1000)

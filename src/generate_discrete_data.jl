@@ -1,5 +1,7 @@
 using Distributions
 using DataFrames
+using Random
+using Statistics
 import StatsBase: countmap
 import OrderedCollections: OrderedDict
 
@@ -31,10 +33,11 @@ during construction for efficient repeated generation via `generate()`.
 - `binsZA::Vector{Float64}`: Quantile thresholds for digitizing outcome Z in base A
 - `binsYB::Vector{Float64}`: Quantile thresholds for digitizing outcome Y in base B
 - `binsZB::Vector{Float64}`: Quantile thresholds for digitizing outcome Z in base B
+- `delta::Float64`: Variance ratio of independent noise used for Z
 
 # Constructor
 ```julia
-DiscreteDataGenerator(params; scenario=1, n=10000)
+DiscreteDataGenerator(params; scenario=1, n=10000, delta=0.0, noise_rng=MersenneTwister(0))
 ```
 
 ## Arguments
@@ -50,6 +53,8 @@ DiscreteDataGenerator(params; scenario=1, n=10000)
 - `scenario::Int`: Determines binning strategy; default: 1
   - `scenario=1`: Same binning thresholds for A and B (no covariate shift)
   - `scenario≠1`: Separate binning thresholds per base (covariate shift)
+- `delta::Float64`: Independent noise variance ratio for the latent used to derive Z; default: 0.0
+- `noise_rng::MersenneTwister`: Random-number generator dedicated to Z-specific noise
 - `n::Int`: Unused parameter (kept for API compatibility); default: 10000
 
 # Generation Process (Constructor)
@@ -80,8 +85,13 @@ struct DiscreteDataGenerator
     binsZA::Vector{Float64}
     binsYB::Vector{Float64}
     binsZB::Vector{Float64}
+    delta::Float64
+    noise_rng::MersenneTwister
 
-    function DiscreteDataGenerator(params; scenario = 1, n = 10000)
+    function DiscreteDataGenerator(params; scenario = 1, n = 10000, delta = 0.0, noise_rng = MersenneTwister(0))
+
+        isfinite(delta) && delta >= 0 ||
+            throw(ArgumentError("delta must be finite and nonnegative"))
 
         q = length(params.mA)
 
@@ -121,8 +131,21 @@ struct DiscreteDataGenerator
 
         bYA = quantile(Base1, [0.25, 0.5, 0.75])
         bYB = quantile(Base2, [0.25, 0.5, 0.75])
-        bZA = quantile(Base1, [1 / 3, 2 / 3])
-        bZB = quantile(Base2, [1 / 3, 2 / 3])
+        Base1Z = Base1
+        Base2Z = Base2
+        if delta > 0
+            sigmaZA = std(Base1) * sqrt(delta)
+            sigmaZB = std(Base2) * sqrt(delta)
+            if sigmaZA > 0
+                Base1Z = Base1 .+ rand(noise_rng, Normal(0.0, sigmaZA), params.nA)
+            end
+            if sigmaZB > 0
+                Base2Z = Base2 .+ rand(noise_rng, Normal(0.0, sigmaZB), params.nB)
+            end
+        end
+
+        bZA = quantile(Base1Z, [1 / 3, 2 / 3])
+        bZB = quantile(Base2Z, [1 / 3, 2 / 3])
 
         if scenario == 1
             binsYA = vcat(-Inf, bYA, Inf)
@@ -144,6 +167,8 @@ struct DiscreteDataGenerator
             binsZA,
             binsYB,
             binsZB,
+            delta,
+            noise_rng,
         )
 
     end
@@ -178,15 +203,15 @@ categorical bins pre-computed during generator construction.
 1. Sample categorical covariates: XA[i,j] ~ Categorical(pA[j]) for each base independently
 2. Compute latent outcomes: Y1 = XA'·aA + ε_A and Y2 = XB'·aB + ε_B
 3. Digitize into categories using pre-computed bins:
-   - YA = digitize(Y1, binsYA), ZA = digitize(Y1, binsZA)
-   - YB = digitize(Y2, binsYB + eps), ZB = digitize(Y2, binsZB + eps)
+   - YA = digitize(Y1, binsYA), ZA = digitize(Y1 + independent noise, binsZA)
+   - YB = digitize(Y2, binsYB + eps), ZB = digitize(Y2 + independent noise, binsZB + eps)
 4. Assemble DataFrame with database indicator
 5. Log category distributions (info level)
 
 # Details
 - **Data split**: Base A (database=1) has outcomes Z, Base B (database=2) has outcomes Y
 - **Missing outcomes**: Implicit in database indicator (no NAs in columns)
-- **Outcome relationship**: Z and Y in same base are derived from same latent variable
+- **Outcome relationship**: At `delta=0`, Z and Y share the same latent variable; `delta>0` adds independent noise only to the latent used for Z
 - **eps parameter**: Small perturbation useful for testing robustness to binning threshold changes
 - **Covariate sampling**: Independent samples each call, so distributions may vary slightly from params
 
@@ -238,10 +263,22 @@ function generate(generator::DiscreteDataGenerator; eps = 0.0)
     end
 
     YA = digitize(Y1, generator.binsYA)
-    ZA = digitize(Y1, generator.binsZA)
-
     YB = digitize(Y2, generator.binsYB .+ eps)
-    ZB = digitize(Y2, generator.binsZB .+ eps)
+
+    Y1Z = Y1
+    Y2Z = Y2
+    if generator.delta > 0
+        sigmaZA = std(Y1) * sqrt(generator.delta)
+        sigmaZB = std(Y2) * sqrt(generator.delta)
+        if sigmaZA > 0
+            Y1Z = Y1 .+ rand(generator.noise_rng, Normal(0.0, sigmaZA), params.nA)
+        end
+        if sigmaZB > 0
+            Y2Z = Y2 .+ rand(generator.noise_rng, Normal(0.0, sigmaZB), params.nB)
+        end
+    end
+    ZA = digitize(Y1Z, generator.binsZA)
+    ZB = digitize(Y2Z, generator.binsZB .+ eps)
 
     for j in 1:q
         @info "Categories in XA$j $(sort!(OrderedDict(countmap(XA[j, :]))))"
