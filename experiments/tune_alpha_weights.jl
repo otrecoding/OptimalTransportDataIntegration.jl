@@ -5,7 +5,7 @@ using Printf
 using Random
 using Statistics
 
-const TUNING_ALPHA1_GRID = [0.25, 0.5, 1.0, 2.0, 4.0]
+const TUNING_ALPHA1_GRID = collect(0.0:0.1:4.0)
 const TUNING_ALPHA2_GRID = [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
 
 function tune_alpha_weights(;

@@ -6,7 +6,7 @@ function tune_alpha_axes(;
         params = DataParameters(),
         nsimulations = 100,
         validation_seed = 20261123,
-        alpha1_grid = TUNING_ALPHA1_GRID,
+        alpha1_grid = [0.25, 0.5, 1.0, 2.0, 4.0],
         alpha2_grid = TUNING_ALPHA2_GRID,
         deltas = [0.0, 0.25],
         workers = 0,

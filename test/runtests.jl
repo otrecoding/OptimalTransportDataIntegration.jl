@@ -145,15 +145,15 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
     params = DataParameters(nA = 40, nB = 40)
     options = (
         params = params, nsimulations = 1, validation_seed = 314159,
-        alpha1_grid = [0.25, 0.5], alpha2_grid = [0.0, 0.00001],
+        alpha1_grid = [0.0, 0.1, 4.0], alpha2_grid = [0.0, 0.00001],
         deltas = [0.0, 0.25],
         iterations = 2, epochs = 1, batchsize = 32,
     )
     scores = tune_alpha_weights(; options...)
-    @test size(scores, 1) == 16
+    @test size(scores, 1) == 24
     @test scores == tune_alpha_weights(; options...)
     @test all(x -> 0 <= x <= 1, scores.accuracy)
-    @test sort(unique(scores.alpha1)) == [0.25, 0.5]
+    @test sort(unique(scores.alpha1)) == [0.0, 0.1, 4.0]
     @test sort(unique(scores.alpha2)) == [0.0, 0.00001]
     @test sort(unique(scores.delta)) == [0.0, 0.25]
     @test_throws ArgumentError tune_alpha_weights(; nsimulations = 0)
@@ -162,7 +162,9 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
     @test_throws ArgumentError tune_alpha_weights(; alpha1_grid = Float64[])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [-1.0])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [0.01], initial_alpha2 = 0.0)
-    @test TUNING_ALPHA1_GRID == [0.25, 0.5, 1.0, 2.0, 4.0]
+    @test length(TUNING_ALPHA1_GRID) == 41
+    @test TUNING_ALPHA1_GRID ≈ [i / 10 for i in 0:40]
+    @test first(TUNING_ALPHA1_GRID) == 0.0 && last(TUNING_ALPHA1_GRID) == 4.0
     @test TUNING_ALPHA2_GRID == [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
     @test scores == tune_alpha_weights(; options..., workers = 0)
     parallel_scores = tune_alpha_weights(; options..., workers = 2)
@@ -177,7 +179,7 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
         )
         data = generate(generator)
         method = JointOTBetweenBasesWithPredictors(
-            alpha1 = 0.25, alpha2 = 0.00001, reg = 0.0, iterations = 2,
+            alpha1 = 0.1, alpha2 = 0.00001, reg = 0.0, iterations = 2,
             epochs = 1, batchsize = 32
         )
         training_seeds = rand(MersenneTwister(314159 + scenario - 1), UInt64, 1)
@@ -185,7 +187,7 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
         expected = accuracy(otrecod(data, method))
         row = only(eachrow(scores[
             (scores.scenario .== scenario) .& (scores.delta .== delta) .&
-                (scores.alpha1 .== 0.25) .&
+                (scores.alpha1 .== 0.1) .&
                 (scores.alpha2 .== 0.00001), :
         ]))
         @test [row.accuracy_yb, row.accuracy_za, row.accuracy] ≈ collect(expected)
@@ -236,6 +238,20 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
     print_validation_scores(synthetic, 314159; initial_alpha2 = 0.01, io = io)
     @test occursin("Stage 1 (maximize YB accuracy; fixed alpha2=0.01): alpha1=0.25, YB=0.950000", String(take!(io)))
     @test_throws ArgumentError print_validation_scores(synthetic, 314159; initial_alpha2 = 1.0, io = IOBuffer())
+
+    endpoints = DataFrame(
+        scenario = repeat([1, 2], inner = 4), delta = zeros(8),
+        alpha1 = repeat([0.0, 0.0, 4.0, 4.0], 2),
+        alpha2 = repeat([0.0, 0.01, 0.0, 0.01], 2),
+        accuracy_yb = repeat([0.9, 0.3, 0.4, 0.5], 2),
+        accuracy_za = repeat([0.2, 0.8, 0.3, 0.6], 2),
+        accuracy = repeat([0.55, 0.55, 0.35, 0.95], 2),
+    )
+    io = IOBuffer()
+    print_validation_scores(endpoints, 314159; io = io)
+    output = String(take!(io))
+    @test occursin("Sequential selection: alpha1=0 alpha2=0.01 (YB=0.300000 ZA=0.800000 overall=0.550000)", output)
+    @test occursin("Overall selection: alpha1=4 alpha2=0.01 (YB=0.500000 ZA=0.600000 overall=0.950000)", output)
 end
 
 @testset "Alpha axis validation searches" begin
