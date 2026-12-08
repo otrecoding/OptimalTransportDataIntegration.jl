@@ -3,7 +3,7 @@ using MultivariateStats
 using OptimalTransportDataIntegration
 using StatsBase
 
-include(joinpath(@__DIR__, "read_data.jl"))
+include(joinpath(@__DIR__, "read_real_data.jl"))
 include(joinpath(@__DIR__, "discretize.jl"))
 include(joinpath(@__DIR__, "gower_distance.jl"))
 
@@ -36,14 +36,14 @@ function main_between()
 
     A = dba[:, cols]
     B = dbb[:, cols]
-    # --- Exemple : DataFrames A et B déjà définis ---
+    # Combine the already-defined DataFrames A and B
     df_all = vcat(A, B)
 
-    # --- Colonnes continues et catégorielles ---
+    # Continuous and categorical columns
     continuous_cols = [:X1, :X4]
     categorical_cols = [:X2, :X3, :X5]
 
-    # 1. Standardisation des variables continues
+    # 1. Standardize continuous variables
     df_cont_std = DataFrame()
     for c in continuous_cols
         x = skipmissing(df_all[!, c])
@@ -52,7 +52,7 @@ function main_between()
         df_cont_std[!, c] = (df_all[!, c] .- μ) ./ σ
     end
 
-    # 2. One-hot encoding des variables catégorielles
+    # 2. One-hot encode categorical variables
     df_dummy = DataFrame()
     for c in categorical_cols
         df_cat = categorical(df_all[!, c])
@@ -62,23 +62,23 @@ function main_between()
         end
     end
 
-    # 3. Pondération FAMD
+    # 3. Apply FAMD weights
     df_dummy_famd = DataFrame()
     for c in names(df_dummy)
         p = mean(df_dummy[!, c])
         df_dummy_famd[!, c] = df_dummy[!, c] ./ sqrt(p)
     end
 
-    # 4. Construction de la matrice finale
+    # 4. Construct the final matrix
     Xn = hcat(Matrix(df_cont_std), Matrix(df_dummy_famd))
 
-    # 5. ACP (PCA)
+    # 5. Principal component analysis (PCA)
     ncomp = 13
     model = fit(PCA, Xn'; maxoutdim = ncomp)
 
-    # 6. Coordonnées factorielles
+    # 6. Factor coordinates
     coords_all = MultivariateStats.transform(model, Xn')  #
-    # --- coords_all contient les coordonnées FAMD de df_all ---
+    # coords_all contains the FAMD coordinates of df_all
     coords_all2 = coords_all'
 
     # %%

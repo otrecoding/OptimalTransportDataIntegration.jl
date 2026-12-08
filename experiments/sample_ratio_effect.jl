@@ -1,5 +1,6 @@
 using DelimitedFiles
 using OptimalTransportDataIntegration
+include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function sample_ratio_effect_continuous(nsimulations::Int, ratios)
 
@@ -12,6 +13,7 @@ function sample_ratio_effect_continuous(nsimulations::Int, ratios)
 
         for r in ratios, scenario in (1, 2)
 
+            weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
             nA = 1000
             nB = nA ÷ r
             params = DataParameters(nB = nB)
@@ -34,13 +36,13 @@ function sample_ratio_effect_continuous(nsimulations::Int, ratios)
                 writedlm(io, [i params.nA params.nB estyb estza est "wi-r" scenario])
 
                 #OTE Balanced transport of covariates and estimated outcomes
-                result = otrecod(data, JointOTBetweenBasesWithPredictors(reg = 0.0))
+                result = otrecod(data, JointOTBetweenBasesWithPredictors(; reg = 0.0, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be" scenario])
 
                 #OTE Balanced transport of covariates and estimated outcomes
                 reg, reg_m = best_parameters(:between, :continuous, scenario)
-                result = otrecod(data, JointOTBetweenBasesWithPredictors(reg = reg, reg_m1 = reg_m, reg_m2 = reg_m))
+                result = otrecod(data, JointOTBetweenBasesWithPredictors(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be-un-r" scenario])
 
@@ -68,6 +70,7 @@ function sample_ratio_effect_discrete(nsimulations::Int, ratios)
 
         for r in ratios, scenario in (1, 2)
 
+            weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
             nA = 1000
             nB = nA ÷ r
             params = DataParameters(nB = nB)
@@ -90,13 +93,13 @@ function sample_ratio_effect_discrete(nsimulations::Int, ratios)
                 writedlm(io, [i params.nA params.nB estyb estza est "wi-r" scenario])
 
                 #OTE Balanced transport of covariates and estimated outcomes
-                result = otrecod(data, JointOTBetweenBases(reg = 0.0))
+                result = otrecod(data, JointOTBetweenBases(; reg = 0.0, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be" scenario])
 
                 #OTE Balanced transport of covariates and estimated outcomes
                 reg, reg_m = best_parameters(:between, :discrete, scenario)
-                result = otrecod(data, JointOTBetweenBases(reg = reg, reg_m1 = reg_m, reg_m2 = reg_m))
+                result = otrecod(data, JointOTBetweenBases(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be-un-r" scenario])
 

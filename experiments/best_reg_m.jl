@@ -1,5 +1,6 @@
 using DelimitedFiles
 using OptimalTransportDataIntegration
+include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function main(nsimulations::Int)
 
@@ -15,6 +16,7 @@ function main(nsimulations::Int)
         writedlm(io, hcat(header...))
 
         scenario = 1
+        weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
         for mB in shift
 
             params = DataParameters(nA = nA, nB = nB, mB = mB)
@@ -25,7 +27,7 @@ function main(nsimulations::Int)
                 for reg_m in reg_m_values
                     result = otrecod(
                         data,
-                        JointOTBetweenBasesWithPredictors(reg = 0.001, reg_m1 = reg_m, reg_m2 = reg_m),
+                        JointOTBetweenBasesWithPredictors(; reg = 0.001, reg_m1 = reg_m, reg_m2 = reg_m, weights...),
                     )
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) reg_m estyb estza est scenario])

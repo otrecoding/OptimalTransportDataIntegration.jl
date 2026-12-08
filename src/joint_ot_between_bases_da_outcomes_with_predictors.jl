@@ -52,6 +52,8 @@ Combines covariate-based matching with outcome prediction flexibility.
 - **Single OT solve**: Unlike BCD methods, OT problem solved once with static cost
 - **Outcome transport**: Coupling G transports outcome probability distributions across bases
 - **Network targets**: Soft probabilities (one-hot encoded) from transported distributions
+- **Training loss**: Logit cross-entropy against the transported outcome distributions;
+  this variant does not feed a cross-entropy loss back into transport costs
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
 - **Prediction**: Uses softmax probabilities, then argmax for final discrete predictions
 
@@ -131,28 +133,6 @@ function joint_ot_between_bases_da_outcomes_with_predictors(
         end
 
         return
-    end
-
-    function loss_crossentropy(Y, F)
-
-        ϵ = 1.0e-12
-        res = zeros(Float32, size(Y, 2), size(F, 2))
-        logF = zeros(Float32, size(F))
-
-        for i in eachindex(F)
-            if F[i] ≈ 1.0
-                logF[i] = log(1.0 - ϵ)
-            else
-                logF[i] = log(ϵ)
-            end
-        end
-
-        for i in axes(Y, 1)
-            res .+= -Y[i, :] .* logF[i, :]'
-        end
-
-        return res
-
     end
 
     YBpred = Flux.softmax(modelXYA(XB))

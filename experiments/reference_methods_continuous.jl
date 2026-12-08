@@ -1,6 +1,7 @@
 using OptimalTransportDataIntegration
 import OptimalTransportDataIntegration: AbstractMethod
 using DelimitedFiles
+include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function reference_methods_continuous(start, stop)
 
@@ -16,14 +17,15 @@ function reference_methods_continuous(start, stop)
 
         for scenario in 1:2
 
+            weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
             rng = ContinuousDataGenerator(params, scenario = scenario)
 
             methods = Dict{String, AbstractMethod}(
                 "sl" => SimpleLearning(),
                 "wi-r" => JointOTWithinBase(),
-                "be" => JointOTBetweenBasesWithPredictors(reg = 0.0),
-                "be-x" => JointOTBetweenBasesWithoutOutcomes(reg = 0.0),
-                "jdot" => JointOTBetweenBasesJDOT(reg = 0.0),
+                "be" => JointOTBetweenBasesWithPredictors(; reg = 0.0, weights...),
+                "be-x" => JointOTBetweenBasesWithoutOutcomes(; reg = 0.0, weights...),
+                "jdot" => JointOTBetweenBasesJDOT(; reg = 0.0, weights...),
                 "otda-x" => JointOTDABetweenBasesCovariables(reg = 0.0),
                 "otda-yz" => JointOTDABetweenBasesOutcomes(reg = 0.0),
                 "otda-yz-f" => JointOTDABetweenBasesOutcomesWithPredictors(reg = 0.0)

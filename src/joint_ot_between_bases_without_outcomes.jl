@@ -61,6 +61,8 @@ outcomes" variant focuses on covariate-outcome mapping rather than joint distrib
 - **Loss-driven refinement**: Prediction errors guide next OT cost matrix
 - **Network inputs**: Covariate-only (X), not joint (X,outcome)
 - **Transport targets**: Networks learn to match transported outcome distributions
+- **Loss inputs**: Networks train from logits with logit cross-entropy; cost
+  updates use cross-entropy over their softmax probabilities
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
 - **Single coupling**: Unlike JDOT (2 couplings), uses one G for both outcomes
 
@@ -154,17 +156,8 @@ function joint_ot_between_bases_without_outcomes(
 
     function loss_crossentropy(Y, F)
 
-        ϵ = 1.0e-12
         res = zeros(Float32, size(Y, 2), size(F, 2))
-        logF = zeros(Float32, size(F))
-
-        for i in eachindex(F)
-            if F[i] ≈ 1.0
-                logF[i] = log(1.0 - ϵ)
-            else
-                logF[i] = log(ϵ)
-            end
-        end
+        logF = log.(max.(F, eps(eltype(F))))
 
         for i in axes(Y, 1)
             res .+= - view(Y, i, :) .* view(logF, i, :)'

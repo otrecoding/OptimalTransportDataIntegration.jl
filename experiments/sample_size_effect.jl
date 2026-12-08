@@ -1,5 +1,6 @@
 using DelimitedFiles
 using OptimalTransportDataIntegration
+include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 # +
 function sample_size_effect_continuous(all_params, nsimulations)
@@ -13,6 +14,7 @@ function sample_size_effect_continuous(all_params, nsimulations)
 
         for params in all_params, scenario in (1, 2)
 
+            weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
             rng = ContinuousDataGenerator(params, scenario = scenario)
 
             for i in 1:nsimulations
@@ -29,15 +31,15 @@ function sample_size_effect_continuous(all_params, nsimulations)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "wi-r" scenario])
 
-                result = otrecod(data, JointOTBetweenBasesWithPredictors(reg = 0.0))
+                result = otrecod(data, JointOTBetweenBasesWithPredictors(; reg = 0.0, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be" scenario])
 
                 reg, reg_m = best_parameters(:between, :continuous, scenario)
                 result = otrecod(
-                    data, JointOTBetweenBasesWithPredictors(
+                    data, JointOTBetweenBasesWithPredictors(;
                         reg = reg,
-                        reg_m1 = reg_m, reg_m2 = reg_m
+                        reg_m1 = reg_m, reg_m2 = reg_m, weights...
                     )
                 )
                 estyb, estza, est = accuracy(result)
@@ -68,6 +70,7 @@ function sample_size_effect_discrete(all_params, nsimulations)
 
         for params in all_params, scenario in (1, 2)
 
+            weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
             rng = DiscreteDataGenerator(params, scenario = scenario)
 
             for i in 1:nsimulations
@@ -87,13 +90,13 @@ function sample_size_effect_discrete(all_params, nsimulations)
                 writedlm(io, [i params.nA params.nB estyb estza est "wi-r" scenario])
 
                 #between with predictors
-                result = otrecod(data, JointOTBetweenBases(reg = 0.0))
+                result = otrecod(data, JointOTBetweenBases(; reg = 0.0, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be" scenario])
 
                 #between with predictors
                 reg, reg_m = best_parameters(:between, :discrete, scenario)
-                result = otrecod(data, JointOTBetweenBases(reg = reg, reg_m1 = reg_m, reg_m2 = reg_m))
+                result = otrecod(data, JointOTBetweenBases(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "be-un-r" scenario])
 

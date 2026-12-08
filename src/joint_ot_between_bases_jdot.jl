@@ -28,6 +28,8 @@ transport plans per outcome.
 - `reg_m2::Float64`: Marginal relaxation for base B; default: 0.0
 - `Ylevels::AbstractRange`: Categorical levels for outcome Y; default: 1:4
 - `Zlevels::AbstractRange`: Categorical levels for outcome Z; default: 1:3
+- `alpha1`, `alpha2`: Nonnegative weights on the Y and Z transport cross-entropies;
+  defaults are the inverse numbers of outcome categories.
 
 # Returns
 - `Tuple{Vector{Int}, Vector{Int}}`: Predicted outcomes (YB, ZA)
@@ -72,6 +74,8 @@ transport plans per outcome.
 - **Separate OT problems**: Each outcome solved independently, capturing outcome-specific distributions
 - **Cost matrix updates**: Prediction errors guide next OT solve for better outcome alignment
 - **Cross-entropy loss**: Weights outcome prediction errors by 1/n_levels for fair comparison
+- **Loss inputs**: Networks train from logits against transported distributions;
+  transport costs use log-softmax logits for numerically stable cross-entropy
 - **Transport scaling**: YB and ZA scaled by sample counts for proper probability aggregation
 - **Discriminant classifiers**: Neural networks predict outcomes from covariates on transported samples
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
@@ -100,7 +104,9 @@ function joint_ot_between_bases_jdot(
         reg_m1 = 0.0,
         reg_m2 = 0.0,
         Ylevels = 1:4,
-        Zlevels = 1:3
+        Zlevels = 1:3,
+        alpha1 = nothing,
+        alpha2 = nothing,
     )
 
     T = Int32
@@ -156,20 +162,11 @@ function joint_ot_between_bases_jdot(
 
     function loss_crossentropy(Y, F)
 
-        ϵ = 1.0e-12
         res = zeros(Float32, size(Y, 2), size(F, 2))
-        logF = zeros(Float32, size(F))
-
-        for i in eachindex(F)
-            if F[i] ≈ 1.0
-                logF[i] = log(1.0 - ϵ)
-            else
-                logF[i] = log(ϵ)
-            end
-        end
+        logF = Flux.logsoftmax(F; dims = 1)
 
         for i in axes(Y, 1)
-            res .+= -Y[i, :] .* logF[i, :]'
+            res .+= -view(Y, i, :) .* view(logF, i, :)'
         end
 
         return res
@@ -179,7 +176,12 @@ function joint_ot_between_bases_jdot(
     YBpred = modelXYA(XB)
     ZApred = modelXZB(XA)
 
-    alpha1, alpha2 = 1 / length(Ylevels), 1 / length(Zlevels)
+    alpha1 = something(alpha1, 1 / length(Ylevels))
+    alpha2 = something(alpha2, 1 / length(Zlevels))
+    for weight in (alpha1, alpha2)
+        isfinite(weight) && weight >= 0 ||
+            throw(ArgumentError("cross-entropy weights must be finite and nonnegative"))
+    end
 
     G1 = ones(Float32, nA, nB)
     G2 = ones(Float32, nA, nB)
@@ -218,9 +220,7 @@ function joint_ot_between_bases_jdot(
         loss_y .= alpha1 .* loss_crossentropy(YA, YBpred)
         loss_z .= alpha2 .* loss_crossentropy(ZB, ZApred)
 
-        fcost = loss_y .+ loss_z'
-
-        cost = sum(G1 .* fcost)
+        cost = sum(G1 .* loss_y) + sum(G2 .* loss_z')
 
         @info "Delta: $(delta) \t  Loss: $(cost) "
 

@@ -8,6 +8,39 @@ using OptimalTransportDataIntegration
 using Random
 using Test
 
+include(joinpath(@__DIR__, "..", "experiments", "best_parameters.jl"))
+
+@testset "Best-parameter cross-entropy weights" begin
+    @test sort(collect(keys(ALPHA_WEIGHTS_BY_SCENARIO))) == [1, 2]
+    @test all(weights -> weights.alpha1 === nothing && weights.alpha2 === nothing,
+        values(ALPHA_WEIGHTS_BY_SCENARIO))
+    @test parse_best_parameters_args(String[]) == (alpha1 = nothing, alpha2 = nothing)
+    @test parse_best_parameters_args(["--alpha1", "0.25", "--alpha2", "0.01"]) ==
+        (alpha1 = 0.25, alpha2 = 0.01)
+    @test parse_best_parameters_args(["--alpha2", "0.01"]).alpha1 === nothing
+    @test_throws ArgumentError parse_best_parameters_args(["--alpha1", "-0.1"])
+    @test_throws ArgumentError parse_best_parameters_args(["--alpha2", "Inf"])
+    @test_throws ArgumentError parse_best_parameters_args(["--alpha1"])
+    @test_throws ArgumentError best_parameters_continuous(1, 0; alpha1 = -0.1)
+    @test_throws ArgumentError best_parameters_discrete(1, 0; alpha2 = -0.1)
+
+    default_method = JointOTBetweenBasesWithPredictors()
+    default_discrete_method = JointOTBetweenBases()
+    weighted_method = JointOTBetweenBasesWithPredictors(
+        reg = 0.1, reg_m1 = 0.25, reg_m2 = 0.25, alpha1 = 0.25, alpha2 = 0.01
+    )
+    weighted_discrete_method = JointOTBetweenBases(
+        reg = 0.1, reg_m1 = 0.25, reg_m2 = 0.25, alpha1 = 0.25, alpha2 = 0.01
+    )
+    @test default_method.alpha1 === nothing && default_method.alpha2 === nothing
+    @test default_discrete_method.alpha1 === nothing && default_discrete_method.alpha2 === nothing
+    @test (weighted_method.alpha1, weighted_method.alpha2) == (0.25, 0.01)
+    @test (weighted_discrete_method.alpha1, weighted_discrete_method.alpha2) == (0.25, 0.01)
+    @test (weighted_method.reg, weighted_method.reg_m1, weighted_method.reg_m2) == (0.1, 0.25, 0.25)
+    @test (weighted_discrete_method.reg, weighted_discrete_method.reg_m1, weighted_discrete_method.reg_m2) ==
+        (0.1, 0.25, 0.25)
+end
+
 @testset "Within-base zero cases" begin
     ot = OptimalTransportDataIntegration
     base = [1, 1, 2, 2]
@@ -99,6 +132,53 @@ end
         @test_throws ArgumentError otrecod(data, method(alpha1 = Inf))
         @test_throws ArgumentError otrecod(data, method(alpha2 = -1.0))
         @test_throws ArgumentError otrecod(data, method(alpha2 = NaN))
+    end
+    for method in (JointOTBetweenBasesJDOT,)
+        @test_throws ArgumentError otrecod(data, method(alpha1 = -1.0))
+        @test_throws ArgumentError otrecod(data, method(alpha2 = Inf))
+    end
+    jdot = JointOTBetweenBasesJDOT(reg = 0.0, iterations = 2, epochs = 1, batchsize = 4)
+    Random.seed!(90210)
+    default_jdot = otrecod(data, jdot)
+    Random.seed!(90210)
+    explicit_default_jdot = otrecod(data, JointOTBetweenBasesJDOT(
+        reg = 0.0, iterations = 2, epochs = 1, batchsize = 4,
+        alpha1 = 1 / 4, alpha2 = 1 / 3,
+    ))
+    @test default_jdot.yb_pred == explicit_default_jdot.yb_pred
+    @test default_jdot.za_pred == explicit_default_jdot.za_pred
+end
+
+@testset "Prediction-based transport losses update the coupling" begin
+    n = 16
+    ya = repeat(1:4, outer = 4)
+    za = repeat(1:3, outer = cld(n, 3))[1:n]
+    data_a = DataFrame(
+        database = ones(Int, n), X1 = collect(0.0:n-1), Y = ya, Z = za
+    )
+    data_b = DataFrame(
+        database = fill(2, n), X1 = collect(0.0:n-1) .+ 0.07,
+        Y = reverse(ya), Z = reverse(za)
+    )
+    data = vcat(data_a, data_b)
+    methods = (
+        JointOTBetweenBasesWithPredictors(reg = 0.0, iterations = 2, epochs = 1, batchsize = 16),
+        JointOTBetweenBasesWithoutOutcomes(reg = 0.0, iterations = 2, epochs = 1, batchsize = 16),
+        JointOTBetweenBasesJDOT(reg = 0.0, iterations = 2, epochs = 1, batchsize = 16),
+    )
+
+    for method in methods
+        logger = Test.TestLogger()
+        Random.seed!(1234)
+        Base.CoreLogging.with_logger(logger) do
+            result = otrecod(data, method)
+            @test all(x -> 1 <= x <= 4, result.yb_pred)
+            @test all(x -> 1 <= x <= 3, result.za_pred)
+        end
+        delta_logs = filter(record -> startswith(record.message, "Delta:"), logger.logs)
+        deltas = parse.(Float64, [split(record.message)[2] for record in delta_logs])
+        @test length(deltas) == 2
+        @test deltas[2] > 1.0e-6
     end
 end
 

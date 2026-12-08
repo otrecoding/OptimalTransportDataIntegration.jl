@@ -20,6 +20,24 @@ datasets per scenario and data type. It writes
 current working directory. The CSV rows contain per-dataset scores; the script
 does not itself aggregate them or select a winner.
 
+The discrete and continuous between-base sweeps also accept optional fixed
+`alpha1` and `alpha2` cross-entropy weights:
+
+```sh
+julia --project experiments/best_parameters.jl --alpha1 0.25 --alpha2 0.01
+```
+
+Either option may be omitted. Unspecified weights remain `nothing` in each
+method configuration, preserving the respective method defaults. The values
+are passed to `JointOTBetweenBases` for discrete covariates and
+`JointOTBetweenBasesWithPredictors` for continuous covariates, and written in
+the corresponding CSV rows. They do not alter the within-base sweeps. The
+script does not assume tuned values are already known. Without CLI overrides,
+the sweeps read scenario-specific values from
+[`experiments/alpha_weights.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/alpha_weights.jl);
+the entries remain `nothing` until the tuning results are available. Passing
+CLI weights applies that pair to both scenarios.
+
 [`experiments/best_reg_m.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/best_reg_m.jl)
 provides a narrower sensitivity experiment for continuous
 `JointOTBetweenBasesWithPredictors`: it fixes `reg = 0.001`, varies equal
@@ -77,7 +95,9 @@ recommendation for arbitrary datasets.
 - The scripts score predictions on the same generated datasets used for each
   run. They therefore document simulation accuracy, not an independent
   validation or model-selection protocol for real data.
-- The cross-entropy weights `alpha1` and `alpha2` are not searched by these
-  scripts. Their tuning criterion, search ranges, and an independent
-  validation protocol remain to be clarified with Valérie; no tuning guidance
-  for those weights is prescribed here.
+- The cross-entropy weights `alpha1` and `alpha2` are not searched by
+  `best_parameters.jl`; they can be supplied as fixed values after a separate
+  tuning experiment. The script does not prescribe their tuning criterion,
+  search ranges, or an independent validation protocol. Pair values selected
+  for one method are not assumed to be optimal for other methods: their loss
+  inputs, aggregation, and transport objectives differ.

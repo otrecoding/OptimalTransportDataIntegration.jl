@@ -62,10 +62,34 @@ is unbounded. Choose weights on separate validation data, not the final test
 set. No optimized weights are supplied.
 The continuous predictor variants `JointOTBetweenBasesWithPredictors` and
 `JointOTBetweenBasesWithoutOutcomes` also accept these weights; their
-defaults are the inverse numbers of outcome categories.
-`JointOTBetweenBasesWithPredictors` outputs softmax probabilities and uses them
-directly for predictor training and cross-entropy transport costs. Probabilities
-are bounded away from zero when computing transport costs to keep logarithms finite.
+defaults are the inverse numbers of outcome categories. `JointOTBetweenBasesJDOT`
+also accepts explicit weights and uses the same inverse-category defaults,
+while maintaining separate Y and Z transport cost matrices.
+`JointOTBetweenBasesWithPredictors` outputs softmax probabilities and uses
+probability-based cross-entropy for both training and transport-cost updates.
+`JointOTBetweenBasesWithoutOutcomes` and `JointOTBetweenBasesJDOT` train on
+logits with logit cross-entropy. The former converts logits to softmax
+probabilities for its transport cost; JDOT computes its transport cost from
+log-softmax logits for numerical stability. The DA-with-predictors variant has
+no iterative transport-loss update; it trains its predictors against the
+transported outcome distributions using logit cross-entropy.
+
+These objectives are not interchangeable. The discrete variants compare hard
+one-hot category predictions and square their weighted losses; the predictor
+variant computes weighted probability cross-entropies and then squares them;
+the without-outcomes and JDOT variants add weighted cross-entropies, with JDOT
+maintaining separate outcome-specific transport costs. Thus the same numeric
+weight need not have the same effect across methods. In particular, weights
+selected for `JointOTBetweenBasesWithPredictors` are not automatically optimal
+or directly comparable for a discrete method.
+
+The experiment scripts read optional scenario-specific pairs from
+`experiments/alpha_weights.jl`. Both entries are `nothing` until selected
+values are available, preserving each method's defaults. When values are
+filled in, the shared numeric pair is used across applicable between-base
+methods for that scenario as a transfer experiment, not as evidence that their
+loss objectives are equivalent. The alpha-tuning scripts remain separate from
+this configuration.
 
 ---
 

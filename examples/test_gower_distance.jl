@@ -19,12 +19,13 @@ using OptimalTransportDataIntegration
 using StatsBase
 using XLSX
 
-data = DataFrame(XLSX.readtable("data.xlsx", 1))
+include(joinpath(@__DIR__, "read_real_data.jl"))
+data = read_data()
 data.X1 = convert(Vector{Float32}, data.X1)
 data.X2 = convert(Vector{Int}, data.X2)
 data.X3 = convert(Vector{Int}, data.X3)
 data.X4 = convert(Vector{Float32}, data.X4)
-data.X5 = convert(Vector{Int}, parse.(Int, data.X5))
+data.X5 = convert(Vector{Int}, data.X5)
 data.Y = convert(Vector{Union{Missing, Int}}, data.Y)
 data.Z = convert(Vector{Union{Missing, Int}}, data.Z)
 data

@@ -430,6 +430,8 @@ a classifier and aligns distributions between sources.
 - `learning_rate::Float64 = 0.01`: Training rate
 - `batchsize::Int = 64`: Batch size
 - `epochs::Int = 1000`: Training epochs
+- `alpha1`, `alpha2`: Nonnegative weights on the Y and Z transport losses;
+  defaults are the inverse numbers of outcome categories.
 """
 @with_kw struct JointOTBetweenBasesJDOT <: AbstractMethod
 
@@ -444,6 +446,8 @@ a classifier and aligns distributions between sources.
     learning_rate::Float64 = 0.01
     batchsize::Int = 64
     epochs::Int = 1000
+    alpha1::Union{Nothing, Float64} = nothing
+    alpha2::Union{Nothing, Float64} = nothing
 
 end
 
@@ -481,7 +485,9 @@ function otrecod(data::DataFrame, method::JointOTBetweenBasesJDOT)
         epochs = method.epochs,
         reg = method.reg,
         reg_m1 = method.reg_m1,
-        reg_m2 = method.reg_m2
+        reg_m2 = method.reg_m2,
+        alpha1 = method.alpha1,
+        alpha2 = method.alpha2
     )
 
     yb_true = data.Y[data.database .== 2]

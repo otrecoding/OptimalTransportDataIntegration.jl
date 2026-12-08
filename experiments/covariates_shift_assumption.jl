@@ -1,5 +1,6 @@
 using DelimitedFiles
 using OptimalTransportDataIntegration
+include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function covariates_shift_assumption_continuous(nsimulations::Int)
 
@@ -17,6 +18,7 @@ function covariates_shift_assumption_continuous(nsimulations::Int)
 
             for scenario in 1:2
 
+                weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
                 rng = ContinuousDataGenerator(params, scenario = scenario)
 
                 for i in 1:nsimulations
@@ -33,12 +35,12 @@ function covariates_shift_assumption_continuous(nsimulations::Int)
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) estyb estza est "wi-r" scenario])
 
-                    result = otrecod(data, JointOTBetweenBasesWithPredictors(reg = 0.0))
+                    result = otrecod(data, JointOTBetweenBasesWithPredictors(; reg = 0.0, weights...))
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) estyb estza est "be" scenario])
 
                     reg, reg_m = best_parameters(:between, :continuous, scenario)
-                    result = otrecod(data, JointOTBetweenBasesWithPredictors(reg = reg, reg_m1 = reg_m, reg_m2 = reg_m))
+                    result = otrecod(data, JointOTBetweenBasesWithPredictors(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) estyb estza est "be-un-r" scenario])
 
@@ -77,6 +79,7 @@ function covariates_shift_assumption_discrete(nsimulations::Int)
 
             for scenario in 1:2
 
+                weights = ALPHA_WEIGHTS_BY_SCENARIO[scenario]
                 rng = DiscreteDataGenerator(params, scenario = scenario)
 
                 for i in 1:nsimulations
@@ -93,12 +96,12 @@ function covariates_shift_assumption_discrete(nsimulations::Int)
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(shift) estyb estza est "wi-r" scenario])
 
-                    result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(reg = 0.0))
+                    result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(; reg = 0.0, weights...))
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(shift) estyb estza est "be" scenario])
 
                     reg, reg_m = best_parameters(:between, :discrete, scenario)
-                    result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(reg = reg, reg_m1 = reg_m, reg_m2 = reg_m))
+                    result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(shift) estyb estza est "be-un-r" scenario])
 
