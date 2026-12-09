@@ -70,7 +70,8 @@ function joint_ot_between_bases_with_predictors(
         Ylevels = 1:4,
         Zlevels = 1:3,
         alpha1 = nothing,
-        alpha2 = nothing
+        alpha2 = nothing,
+        C0 = nothing,
     )
 
     alpha1 = something(alpha1, 1 / length(Ylevels))
@@ -101,8 +102,18 @@ function joint_ot_between_bases_with_predictors(
     wa = ones(Float32, nA) ./ nA
     wb = ones(Float32, nB) ./ nB
 
-    C0 = pairwise(SqEuclidean(), XA, XB, dims = 2)
-    C0 .= C0 ./ maximum(C0)
+    if C0 === nothing
+        C0 = pairwise(SqEuclidean(), XA, XB, dims = 2)
+        maximum(C0) > 0 && (C0 .= C0 ./ maximum(C0))
+    else
+        size(C0) == (nA, nB) ||
+            throw(DimensionMismatch("C0 must have size (nA, nB)"))
+        all(isfinite, C0) && all(C0 .>= 0) ||
+            throw(ArgumentError("C0 must contain finite, nonnegative costs"))
+        maximum(C0) <= 1 + eps(Float32) ||
+            throw(ArgumentError("precomputed C0 must be scaled to the interval [0, 1]"))
+        C0 = Float32.(C0)
+    end
 
     C = copy(C0)
 

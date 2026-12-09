@@ -195,6 +195,9 @@ Methods available as `otrecod` second argument are listed below with their paper
 
 ## Simulation data generation
 
+For the prepared real-data workflow, see the
+[real-data optimal transport experiment](real_data_experiment.md).
+
 ```@autodocs
 Modules = [OptimalTransportDataIntegration]
 Pages=["data_parameters.jl", "generate_continuous_data.jl", "generate_discrete_data.jl"]

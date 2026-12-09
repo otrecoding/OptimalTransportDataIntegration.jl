@@ -12,6 +12,7 @@ makedocs(
         "Transport between data sources" => "joint_ot_between_bases.md",
         "Machine Learning" => "learning.md",
         "Parameter optimization" => "parameter_optimization.md",
+        "Real-data optimal transport experiment" => "real_data_experiment.md",
         "Numerical experiments" => "simulations.md",
     ],
     doctest = false,

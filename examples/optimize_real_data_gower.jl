@@ -87,9 +87,12 @@ function optimize_real_data_gower(
     n_b = nrow(base_b)
     n_a > 0 && n_b > 0 || throw(ArgumentError("both databases must be nonempty"))
     columns = vcat(GOWER_CONTINUOUS_COLUMNS, GOWER_CATEGORICAL_COLUMNS)
-    pooled = vcat(base_a[:, columns], base_b[:, columns])
-    metric = Gower(GOWER_CONTINUOUS_COLUMNS, GOWER_CATEGORICAL_COLUMNS, pooled)
-    raw_cost = pairwise_gower(metric, base_a[:, columns], base_b[:, columns])
+    raw_cost = prepare_gower_distance(
+        base_a[:, columns],
+        base_b[:, columns];
+        continuous = GOWER_CONTINUOUS_COLUMNS,
+        categorical = GOWER_CATEGORICAL_COLUMNS,
+    )
     scale = maximum(abs2, raw_cost)
     cost = iszero(scale) ? zeros(Float64, n_a, n_b) : raw_cost .^ 2 ./ scale
     weights_a = ones(Float64, n_a) ./ n_a

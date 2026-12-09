@@ -31,6 +31,7 @@ include("joint_ot_between_bases_jdot.jl")
 include("joint_ot_between_bases_da_covariables.jl")
 include("joint_ot_between_bases_da_outcomes.jl")
 include("joint_ot_between_bases_da_outcomes_with_predictors.jl")
+include("precomputed_real_data.jl")
 
 struct JointOTResult
 

@@ -78,8 +78,8 @@ function ot_joint(
     nB = inst.nB
     A = 1:nA
     B = 1:nB
-    Ylevels = 1:4
-    Zlevels = 1:3
+    Ylevels = inst.Ylevels
+    Zlevels = inst.Zlevels
     indY = inst.indY
     indZ = inst.indZ
     Xobserv = inst.Xobserv

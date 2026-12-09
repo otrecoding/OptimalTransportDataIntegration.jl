@@ -8,6 +8,8 @@ using OptimalTransportDataIntegration
 using Random
 using Test
 
+include("precomputed_real_data.jl")
+
 include(joinpath(@__DIR__, "..", "experiments", "best_parameters.jl"))
 
 @testset "Best-parameter cross-entropy weights" begin

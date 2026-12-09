@@ -41,6 +41,8 @@ struct Instance
             Z::AbstractVector,
             Zlevels::AbstractVector,
             distance::Distances.Metric,
+            ;
+            D::Union{Nothing, AbstractMatrix} = nothing,
         )
 
         indA = findall(base .== 1)
@@ -62,7 +64,15 @@ struct Instance
         a = Matrix{Int}(X[indA, :])'
         b = Matrix{Int}(X[indB, :])'
 
-        D = pairwise(distance, a, b, dims = 2)
+        cross_distance = if D === nothing
+            pairwise(distance, a, b, dims = 2)
+        else
+            size(D) == (nA, nB) ||
+                throw(DimensionMismatch("D must have size (nA, nB)"))
+            all(isfinite, D) && all(D .>= 0) ||
+                throw(ArgumentError("D must contain finite, nonnegative distances"))
+            Matrix{Float64}(D)
+        end
 
         # Compute the indexes of individuals with same covariates
         indXA = Vector{Int64}[]
@@ -80,7 +90,7 @@ struct Instance
         return new(
             nA,
             nB,
-            D,
+            cross_distance,
             Xobserv,
             Yobserv,
             Zobserv,
