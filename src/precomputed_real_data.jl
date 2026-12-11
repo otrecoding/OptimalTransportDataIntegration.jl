@@ -49,9 +49,9 @@ function _validate_precomputed_inputs(XA, XB, YA, ZB, matrix, matrix_name)
         throw(ArgumentError("$matrix_name must contain finite values"))
     all((YA .>= 0) .& (YA .<= 1)) && all((ZB .>= 0) .& (ZB .<= 1)) ||
         throw(ArgumentError("YA and ZB must contain probabilities in [0, 1]"))
-    all(isapprox.(vec(sum(YA; dims = 1)), 1; atol = 1e-5)) ||
+    all(isapprox.(vec(sum(YA; dims = 1)), 1; atol = 1.0e-5)) ||
         throw(ArgumentError("each column of YA must sum to one"))
-    all(isapprox.(vec(sum(ZB; dims = 1)), 1; atol = 1e-5)) ||
+    all(isapprox.(vec(sum(ZB; dims = 1)), 1; atol = 1.0e-5)) ||
         throw(ArgumentError("each column of ZB must sum to one"))
     return nA, nB
 end
@@ -124,6 +124,9 @@ Run the existing predictor-based between-base algorithm from prepared arrays.
 Feature arrays have shape features × subjects; outcome arrays have shape
 classes × subjects; `C0` is an already squared and max-normalized base cost
 matrix of size `(nA, nB)` with entries in `[0, 1]`.
+By default returns `(prediction_yb, prediction_za)`. With
+`return_probabilities=true`, returns a named tuple including those predictions
+and `probabilities_yb` and `probabilities_za` (subjects × classes).
 """
 function optimize_between_precomputed(
         XA::AbstractMatrix,
@@ -141,6 +144,7 @@ function optimize_between_precomputed(
         hidden_layer_size::Integer = 10,
         alpha1::Union{Nothing, Real} = nothing,
         alpha2::Union{Nothing, Real} = nothing,
+        return_probabilities::Bool = false,
     )
     nA, nB = _validate_precomputed_inputs(XA, XB, YA, ZB, C0, "C0")
     all(C0 .>= 0) && all(C0 .<= 1) ||
@@ -174,6 +178,7 @@ function optimize_between_precomputed(
         alpha1,
         alpha2,
         C0,
+        return_probabilities,
     )
 end
 

@@ -14,29 +14,62 @@ write the resulting accuracies to CSV files.
 | `JointOTBetweenBasesWithPredictors`, continuous covariates | `reg`, with `reg_m1 = reg_m2` | Same values as the discrete between-bases search |
 
 These are the grids in [`experiments/best_parameters.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/best_parameters.jl).
-That script evaluates both generator scenarios and, by default, 100 generated
-datasets per scenario and data type. It writes
-`best_parameters_discrete.csv` and `best_parameters_continuous.csv` in the
-current working directory. The CSV rows contain per-dataset scores; the script
-does not itself aggregate them or select a winner.
+Its default entry point runs only the continuous
+`JointOTBetweenBasesWithPredictors` search, for both scenarios and 100 newly
+generated datasets per scenario. It writes per-dataset scores to
+`best_parameters_between_continuous.csv` in the current directory and refuses
+to overwrite an existing file. The earlier within and discrete search
+functions remain available for explicit calls.
 
-The discrete and continuous between-base sweeps also accept optional fixed
-`alpha1` and `alpha2` cross-entropy weights:
+The default search reads the fixed scenario-specific cross-entropy weights
+from [`experiments/alpha_weights.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/alpha_weights.jl):
+`alpha1=2, alpha2=1e-7` for scenario 1 and `alpha1=4, alpha2=1e-5` for
+scenario 2. Optional CLI overrides apply to both scenarios:
 
 ```sh
-julia --project experiments/best_parameters.jl --alpha1 0.25 --alpha2 0.01
+julia --project experiments/best_parameters.jl \
+  --nsimulations 100 --seed 20261210 --workers 12 \
+  --output best_parameters_between_continuous.csv
 ```
 
-Either option may be omitted. Unspecified weights remain `nothing` in each
-method configuration, preserving the respective method defaults. The values
-are passed to `JointOTBetweenBases` for discrete covariates and
-`JointOTBetweenBasesWithPredictors` for continuous covariates, and written in
-the corresponding CSV rows. They do not alter the within-base sweeps. The
-script does not assume tuned values are already known. Without CLI overrides,
-the sweeps read scenario-specific values from
-[`experiments/alpha_weights.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/alpha_weights.jl);
-the entries remain `nothing` until the tuning results are available. Passing
-CLI weights applies that pair to both scenarios.
+`--workers` defaults to 12; set it to `0` to run sequentially or another
+nonnegative number to choose a different pool size. `--nsimulations` and
+`--seed` can be reduced or changed for a smaller reproducible run. The default
+seed is `20261210`, distinct from the alpha
+tuning scripts' discrete validation seeds. The search generates its own
+continuous datasets and does not load or reuse those validation datasets.
+Within each scenario, all parameter candidates see the same generated
+datasets and matched model-training seeds, supporting paired comparisons.
+Repeating a run with the same seed and environment reproduces the data and
+training seeds; numerical results may still vary across software or hardware
+environments. Workers are local Julia processes and are started and stopped by
+the script; only workers created by this invocation are removed. Each worker
+uses one Julia thread. On machines with threaded BLAS, limiting BLAS threads
+(for example `OPENBLAS_NUM_THREADS=1`) can avoid oversubscribing CPUs when
+running twelve workers.
+
+The result CSV records the method, scenario, fixed weights, random seeds,
+candidate parameters, and per-simulation accuracies. To compare candidates,
+aggregate the overall accuracy by scenario and parameter pair, then sort by
+descending mean; also inspect the separate `accuracy_yb` and `accuracy_za`
+means before selecting a pair. For example:
+
+```julia
+using CSV, DataFrames, Statistics
+
+results = CSV.read("best_parameters_between_continuous.csv", DataFrame)
+means = combine(
+    groupby(results, [:scenario, :reg, :reg_m1, :reg_m2]),
+    :accuracy => mean => :mean_accuracy,
+    :accuracy_yb => mean => :mean_accuracy_yb,
+    :accuracy_za => mean => :mean_accuracy_za,
+)
+sort!(means, :mean_accuracy; rev = true)
+```
+
+These are search-set simulation means, not an independent final accuracy
+estimate. Confirm a selected pair using fresh simulations with a different
+seed.
 
 [`experiments/best_reg_m.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/best_reg_m.jl)
 provides a narrower sensitivity experiment for continuous
@@ -45,8 +78,9 @@ marginal relaxations `reg_m1 = reg_m2` from `0.0001` to `0.05`, and evaluates
 four covariate-mean shifts with 100 simulations per shift. It writes
 `best_reg_m_values_with_different_mb.csv`.
 
-Both scripts run their full experiment when executed, with simulation counts
-set in the source; they do not expose command-line options for smaller runs.
+The best-parameter search defaults to 100 simulations but accepts a smaller
+`--nsimulations` value for checks. `best_reg_m.jl` retains its existing
+simulation count and behavior.
 For example, the following snippet compares a few within-base settings on one
 generated dataset:
 
@@ -62,10 +96,10 @@ for alpha in (0.0, 1.0), lambda in (0.1, 1.0)
 end
 ```
 
-Run the complete experiment scripts from the repository root with:
+Run the default search from the repository root with:
 
 ```sh
-julia --project experiments/best_parameters.jl
+julia --project experiments/best_parameters.jl --nsimulations 100 --workers 12
 julia --project experiments/best_reg_m.jl
 ```
 

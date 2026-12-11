@@ -6,7 +6,7 @@ function tune_alpha_axes(;
         params = DataParameters(),
         nsimulations = 100,
         validation_seed = 20261123,
-        alpha1_grid = [0.25, 0.5, 1.0, 2.0, 4.0],
+        alpha1_grid = TUNING_ALPHA1_GRID,
         alpha2_grid = TUNING_ALPHA2_GRID,
         deltas = [0.0, 0.25],
         workers = 0,
@@ -47,9 +47,9 @@ end
 
 function print_alpha_axis_results(results; io = stdout)
     for (scores, fixed_description, metric, selection_description) in (
-        (results.alpha2_for_za, "alpha1=0", :accuracy_za, "maximize ZA accuracy"),
-        (results.alpha1_for_yb, "alpha2=0", :accuracy_yb, "maximize YB accuracy"),
-    )
+            (results.alpha2_for_za, "alpha1=0", :accuracy_za, "maximize ZA accuracy"),
+            (results.alpha1_for_yb, "alpha2=0", :accuracy_yb, "maximize YB accuracy"),
+        )
         println(io, "\nFix $fixed_description; $selection_description")
         for scenario in 1:2, delta in sort(unique(scores.delta))
             rows = scores[(scores.scenario .== scenario) .& (scores.delta .== delta), :]
@@ -57,15 +57,20 @@ function print_alpha_axis_results(results; io = stdout)
             println(io, "Scenario $scenario, delta=$delta")
             println(io, "alpha1\talpha2\taccuracy_yb\taccuracy_za\toverall_accuracy")
             for row in eachrow(rows)
-                @printf(io, "%.3g\t%.3g\t%.6f\t%.6f\t%.6f\n",
-                    row.alpha1, row.alpha2, row.accuracy_yb, row.accuracy_za, row.accuracy)
+                @printf(
+                    io, "%.3g\t%.3g\t%.6f\t%.6f\t%.6f\n",
+                    row.alpha1, row.alpha2, row.accuracy_yb, row.accuracy_za, row.accuracy
+                )
             end
             best = rows[argmax(rows[!, metric]), :]
-            @printf(io, "Selected for scenario %d, delta=%.3g (%s): alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
+            @printf(
+                io, "Selected for scenario %d, delta=%.3g (%s): alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
                 scenario, delta, selection_description, best.alpha1, best.alpha2,
-                best.accuracy_yb, best.accuracy_za, best.accuracy)
+                best.accuracy_yb, best.accuracy_za, best.accuracy
+            )
         end
     end
+    return
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)

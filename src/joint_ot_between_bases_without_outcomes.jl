@@ -61,8 +61,8 @@ outcomes" variant focuses on covariate-outcome mapping rather than joint distrib
 - **Loss-driven refinement**: Prediction errors guide next OT cost matrix
 - **Network inputs**: Covariate-only (X), not joint (X,outcome)
 - **Transport targets**: Networks learn to match transported outcome distributions
-- **Loss inputs**: Networks train from logits with logit cross-entropy; cost
-  updates use cross-entropy over their softmax probabilities
+- **Loss inputs**: Networks output logits; training uses logit cross-entropy
+  and transport costs use log-softmax
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
 - **Single coupling**: Unlike JDOT (2 couplings), uses one G for both outcomes
 
@@ -157,7 +157,7 @@ function joint_ot_between_bases_without_outcomes(
     function loss_crossentropy(Y, F)
 
         res = zeros(Float32, size(Y, 2), size(F, 2))
-        logF = log.(max.(F, eps(eltype(F))))
+        logF = Flux.logsoftmax(F; dims = 1)
 
         for i in axes(Y, 1)
             res .+= - view(Y, i, :) .* view(logF, i, :)'
@@ -167,8 +167,8 @@ function joint_ot_between_bases_without_outcomes(
 
     end
 
-    YBpred = Flux.softmax(modelXB(XB))
-    ZApred = Flux.softmax(modelXA(XA))
+    YBpred = modelXB(XB)
+    ZApred = modelXA(XA)
 
 
     G = ones(Float32, nA, nB)
@@ -197,8 +197,8 @@ function joint_ot_between_bases_without_outcomes(
         train!(modelXA, XA, ZA)
         train!(modelXB, XB, YB)
 
-        YBpred .= Flux.softmax(modelXB(XB))
-        ZApred .= Flux.softmax(modelXA(XA))
+        YBpred .= modelXB(XB)
+        ZApred .= modelXA(XA)
 
         loss_y = alpha1 * loss_crossentropy(YA, YBpred)
         loss_z = alpha2 * loss_crossentropy(ZB, ZApred)

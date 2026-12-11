@@ -4,8 +4,9 @@ using Flux
 using OptimalTransportDataIntegration
 using Printf
 using PythonOT
+using XLSX
 
-include(joinpath(@__DIR__, "read_real_data.jl"))
+include(joinpath(@__DIR__, "prepare_real_data.jl"))
 
 const GOWER_CONTINUOUS_COLUMNS = [:X1, :X4]
 const GOWER_CATEGORICAL_COLUMNS = [:X2, :X3, :X5]
@@ -35,11 +36,11 @@ function evaluate_gower_reconstruction(data, coupling)
     mass_tolerance = eps(Float64) * max(sum(column_mass), 1.0)
     any(column_mass .<= mass_tolerance) &&
         return (
-            cost = Inf,
-            status = :zero_transport_mass,
-            reason = "at least one base-B subject has zero transported mass",
-            prediction = nothing,
-        )
+        cost = Inf,
+        status = :zero_transport_mass,
+        reason = "at least one base-B subject has zero transported mass",
+        prediction = nothing,
+    )
 
     prediction = DataFrame()
     for column in GOWER_CONTINUOUS_COLUMNS
@@ -140,17 +141,20 @@ end
 """
 Run the real-data Gower marginal-regularization search.
 
-Run `julia --project examples/optimize_real_data_gower.jl` to evaluate the
-default 4×4 grid against `examples/data.xlsx`. Call
+Run `julia --project examples/optimize_real_data_gower.jl /path/to/workbook.xlsx`
+to evaluate the default 4×4 grid against the current workbook schema. Call
 `optimize_real_data_gower(data; reg_m1_list, reg_m2_list, reg)` to customize it.
 Each candidate's reconstruction cost or invalid-mass status is printed; the
 lowest-cost valid candidate is reported as the best pair.
 """
-function main()
-    data = read_data()
-    return optimize_real_data_gower(data)
+function main_gower_search(args = ARGS)
+    length(args) == 1 ||
+        throw(ArgumentError("usage: julia --project examples/optimize_real_data_gower.jl /path/to/workbook.xlsx"))
+    raw = DataFrame(XLSX.readtable(args[1], 1))
+    prepared = prepare_real_data(raw; method = :between)
+    return optimize_real_data_gower(vcat(prepared.A, prepared.B))
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    main()
+    main_gower_search()
 end
