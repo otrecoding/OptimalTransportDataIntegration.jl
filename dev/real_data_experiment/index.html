@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Real-data optimal transport experiment · OptimalTransportDataIntegration.jl</title><meta name="title" content="Real-data optimal transport experiment · OptimalTransportDataIntegration.jl"/><meta property="og:title" content="Real-data optimal transport experiment · OptimalTransportDataIntegration.jl"/><meta property="twitter:title" content="Real-data optimal transport experiment · OptimalTransportDataIntegration.jl"/><meta name="description" content="Documentation for OptimalTransportDataIntegration.jl."/><meta property="og:description" content="Documentation for OptimalTransportDataIntegration.jl."/><meta property="twitter:description" content="Documentation for OptimalTransportDataIntegration.jl."/><meta property="og:url" content="https://otrecoding.github.io/OptimalTransportDataIntegration.jl/real_data_experiment/"/><meta property="twitter:url" content="https://otrecoding.github.io/OptimalTransportDataIntegration.jl/real_data_experiment/"/><link rel="canonical" href="https://otrecoding.github.io/OptimalTransportDataIntegration.jl/real_data_experiment/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">OptimalTransportDataIntegration.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../joint_ot_within_base/">Transport within a data source</a></li><li><a class="tocitem" href="../joint_ot_between_bases/">Transport between data sources</a></li><li><a class="tocitem" href="../learning/">Machine Learning</a></li><li><a class="tocitem" href="../parameter_optimization/">Parameter optimization</a></li><li class="is-active"><a class="tocitem" href>Real-data optimal transport experiment</a><ul class="internal"><li><a class="tocitem" href="#Environment-and-data-loading"><span>Environment and data loading</span></a></li><li><a class="tocitem" href="#Generating-artificial-input-data"><span>Generating artificial input data</span></a></li><li><a class="tocitem" href="#Discrete-supports-and-one-hot-encoding"><span>Discrete supports and one-hot encoding</span></a></li><li><a class="tocitem" href="#Gower-distance-and-FAMD-coordinates"><span>Gower distance and FAMD coordinates</span></a></li><li><a class="tocitem" href="#Within-base-optimal-transport"><span>Within-base optimal transport</span></a></li><li><a class="tocitem" href="#Between-base-transport:-one-hot-covariates"><span>Between-base transport: one-hot covariates</span></a></li><li><a class="tocitem" href="#Between-base-transport:-FAMD-coordinates"><span>Between-base transport: FAMD coordinates</span></a></li><li><a class="tocitem" href="#Between-base-transport:-Gower-cost"><span>Between-base transport: Gower cost</span></a></li><li><a class="tocitem" href="#Covariate-transport:-selecting-reg_m1-and-reg_m2"><span>Covariate transport: selecting <code>reg_m1</code> and <code>reg_m2</code></span></a></li><li><a class="tocitem" href="#Methodological-notes-and-outputs"><span>Methodological notes and outputs</span></a></li></ul></li><li><a class="tocitem" href="../simulations/">Numerical experiments</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Real-data optimal transport experiment</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Real-data optimal transport experiment</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/otrecoding/OptimalTransportDataIntegration.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/docs/src/real_data_experiment.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Real-data-statistical-matching-experiments"><a class="docs-heading-anchor" href="#Real-data-statistical-matching-experiments">Real-data statistical matching experiments</a><a id="Real-data-statistical-matching-experiments-1"></a><a class="docs-heading-anchor-permalink" href="#Real-data-statistical-matching-experiments" title="Permalink"></a></h1><p>This guide covers data preparation, the <strong>within</strong> method, three <strong>between</strong> comparisons (one-hot covariates, FAMD coordinates, and a Gower cost), and a search for <code>reg_m1</code> and <code>reg_m2</code> based on covariate reconstruction.</p><p>The package functions replace the explicit LP and training-loop implementations. The code cells show how to call them and inspect their outputs; no results from the real-data workbook are included.</p><h2 id="Environment-and-data-loading"><a class="docs-heading-anchor" href="#Environment-and-data-loading">Environment and data loading</a><a id="Environment-and-data-loading-1"></a><a class="docs-heading-anchor-permalink" href="#Environment-and-data-loading" title="Permalink"></a></h2><p>The project provides the package and its main dependencies. Reading the workbook requires <code>XLSX</code>, computing FAMD coordinates requires <code>MultivariateStats</code>, and frequency tables use <code>FreqTables</code>.</p><pre><code class="language-julia hljs">using Pkg
+Pkg.activate(&quot;.&quot;)
+Pkg.instantiate()
+Pkg.add([&quot;XLSX&quot;, &quot;MultivariateStats&quot;, &quot;FreqTables&quot;])</code></pre><pre><code class="language-julia hljs">using CategoricalArrays
+using DataFrames
+using Distances
+using Flux
+using FreqTables
+using MultivariateStats
+using OptimalTransportDataIntegration
+using Statistics
+using StatsBase
+
+include(joinpath(pwd(), &quot;examples&quot;, &quot;read_real_data.jl&quot;))
+include(joinpath(pwd(), &quot;examples&quot;, &quot;discretize.jl&quot;))</code></pre><h2 id="Generating-artificial-input-data"><a class="docs-heading-anchor" href="#Generating-artificial-input-data">Generating artificial input data</a><a id="Generating-artificial-input-data-1"></a><a class="docs-heading-anchor-permalink" href="#Generating-artificial-input-data" title="Permalink"></a></h2><p>The examples can also be exercised with a reproducible, entirely artificial workbook. Its distributions are illustrative and are not representative of any real population. The generator creates the required <code>database</code>, <code>X1</code>–<code>X5</code>, <code>Y</code>, and <code>Z</code> columns; <code>X1</code> and <code>X4</code> are continuous, while the other covariates are category codes. It records <code>Y</code> only in base A and <code>Z</code> only in base B, using <code>-1</code> for the unavailable outcome. The generated <code>X5</code> values exclude 2 and 9, so the real-data reader&#39;s cleaning step leaves them unchanged.</p><pre><code class="language-shell hljs">julia --project=. examples/generate_synthetic_real_data.jl \
+  --n-a 200 --n-b 200 --seed 42 \
+  --output examples/synthetic_real_data.xlsx</code></pre><p>The output path defaults to <code>examples/synthetic_real_data.xlsx</code>. Existing files are never overwritten; choose a different <code>--output</code> path if that file already exists. To use the generated workbook, set <code>data_path</code> in the data-loading cell below to its path; the same reader handles either workbook:</p><pre><code class="language-julia hljs">data_path = &quot;examples/synthetic_real_data.xlsx&quot;
+data = read_data(data_path)</code></pre><p><code>read_data()</code> applies the shared data-cleaning steps: missing outcomes become <code>-1</code>, rows with <code>X5 = 9</code> are removed, and <code>X5 = 2</code> is merged into <code>X5 = 1</code>. Missing-value counts can be checked without displaying individual records:</p><pre><code class="language-julia hljs">data_path = joinpath(pwd(), &quot;examples&quot;, &quot;data.xlsx&quot;)
+# Set data_path to &quot;examples/synthetic_real_data.xlsx&quot; to use artificial input.
+data = read_data(data_path)
+describe(data, :nmissing)
+
+dba = subset(data, :database =&gt; ByRow(==(1)))
+dbb = subset(data, :database =&gt; ByRow(==(2)))
+nA, nB = nrow(dba), nrow(dbb)
+
+Ylevels = 1:4
+Zlevels = 1:6
+YA = Flux.onehotbatch(dba.Y, Ylevels)
+ZB = Flux.onehotbatch(dbb.Z, Zlevels)</code></pre><p>Base A has observed <code>Y</code>, and base B has observed <code>Z</code>. The optimization functions receive only these observed outcomes.</p><h2 id="Discrete-supports-and-one-hot-encoding"><a class="docs-heading-anchor" href="#Discrete-supports-and-one-hot-encoding">Discrete supports and one-hot encoding</a><a id="Discrete-supports-and-one-hot-encoding-1"></a><a class="docs-heading-anchor-permalink" href="#Discrete-supports-and-one-hot-encoding" title="Permalink"></a></h2><p><code>discretize</code> constructs <code>X</code> by assigning <code>X1</code> and <code>X4</code> to bins defined by pooled quartiles; <code>X2</code>, <code>X3</code>, and <code>X5</code> retain their cleaned category codes. <code>Xmdn</code> replaces the two continuous variables with the median of each bin. It is kept as an alternative representation but is not used in the calls below. <code>X_hot</code> is used for the discrete <strong>between</strong> comparison.</p><pre><code class="language-julia hljs">X, Xmdn = discretize(data)
+@assert size(X, 1) == nA + nB
+
+X_hot = one_hot_encoder(X)
+X_hot_df = DataFrame(
+    X_hot,
+    Symbol.(&quot;X&quot; .* string.(1:size(X_hot, 2))),
+)
+data_AB = vcat(dba, dbb)</code></pre><p><code>discretize</code> orders rows by base, A then B. Preserve this order in matrices passed to the optimizers. Outcome matrices have one subject per column and one class per row.</p><h2 id="Gower-distance-and-FAMD-coordinates"><a class="docs-heading-anchor" href="#Gower-distance-and-FAMD-coordinates">Gower distance and FAMD coordinates</a><a id="Gower-distance-and-FAMD-coordinates-1"></a><a class="docs-heading-anchor-permalink" href="#Gower-distance-and-FAMD-coordinates" title="Permalink"></a></h2><p>The workflow uses Gower distance on raw covariates and also computes Euclidean distances between FAMD coordinates for the <strong>within</strong> method. The matrices have separate names so the selected distance is explicit.</p><article><details class="docstring" open="true"><summary id="OptimalTransportDataIntegration.prepare_gower_distance"><a class="docstring-binding" href="#OptimalTransportDataIntegration.prepare_gower_distance"><code>OptimalTransportDataIntegration.prepare_gower_distance</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">prepare_gower_distance(A, B; continuous, categorical)</code></pre><p>Return the Gower distance matrix between rows of <code>A</code> and <code>B</code>, using the package <code>Gower</code> metric and ranges computed on their pooled rows. The result has size <code>(nrow(A), nrow(B))</code> and lies in <code>[0, 1]</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/b8edb52161b2823f0cff8e3cfcf86edcc99508ec/src/precomputed_real_data.jl#L4-L10">source</a></section></details></article><pre><code class="language-julia hljs">cols = names(dba, r&quot;^X&quot;)
+A_values = dba[:, cols]
+B_values = dbb[:, cols]
+for name in [&quot;X2&quot;, &quot;X3&quot;, &quot;X5&quot;]
+    levels = union(unique(dba[!, name]), unique(dbb[!, name]))
+    dba[!, name] = categorical(dba[!, name], levels = levels)
+    dbb[!, name] = categorical(dbb[!, name], levels = levels)
+end
+for name in [&quot;X1&quot;, &quot;X4&quot;]
+    dba[!, name] = Float64.(dba[!, name])
+    dbb[!, name] = Float64.(dbb[!, name])
+end
+
+A = dba[:, cols]
+B = dbb[:, cols]
+D_gower = prepare_gower_distance(
+    A, B; continuous = [:X1, :X4], categorical = [:X2, :X3, :X5]
+)
+@assert size(D_gower) == (nA, nB)</code></pre><p>FAMD preprocessing standardizes continuous variables and weights categorical indicators before PCA. The transformation below follows the maintained implementation in <code>real_data_with_within_method.jl</code>: continuous variables have unit population variance, and categorical indicators are centered and divided by the square root of their category frequency. This differs from uncentered indicators and sample-standard-deviation scaling, so resulting coordinates and predictions may differ. The number of components is limited to the available active dimensions, up to 13.</p><pre><code class="language-julia hljs">famd_data = vcat(A, B)
+continuous_cols = [:X1, :X4]
+categorical_cols = [:X2, :X3, :X5]
+
+df_cont_std = DataFrame()
+for column in continuous_cols
+    values = Float64.(famd_data[!, column])
+    scale = std(values; corrected = false)
+    iszero(scale) &amp;&amp; throw(ArgumentError(&quot;FAMD column $column is constant&quot;))
+    df_cont_std[!, column] = (values .- mean(values)) ./ scale
+end
+
+df_dummy_famd = DataFrame()
+for column in categorical_cols
+    values = categorical(famd_data[!, column])
+    for level in levels(values)
+        p = mean(values .== level)
+        indicator = Float64.(values .== level)
+        name = Symbol(column, &quot;_&quot;, level)
+        df_dummy_famd[!, name] = (indicator .- p) ./ sqrt(p)
+    end
+end
+
+Xn = hcat(Matrix(df_cont_std), Matrix(df_dummy_famd))
+ncomp = min(13, size(Xn, 1) - 1, size(Xn, 2) - length(categorical_cols))
+ncomp &gt; 0 || throw(ArgumentError(&quot;FAMD has no active dimensions&quot;))
+famd_model = fit(PCA, Xn&#39;; maxoutdim = ncomp)
+coords_all = MultivariateStats.transform(famd_model, Xn&#39;)&#39;
+
+XA_famd = Float32.(permutedims(coords_all[1:nA, :]))
+XB_famd = Float32.(permutedims(coords_all[(nA + 1):end, :]))
+@assert size(XA_famd, 2) == nA
+@assert size(XB_famd, 2) == nB
+
+# Cost conventions for the between-predictor calls below.
+normalize_cost(cost) = iszero(maximum(cost)) ? zeros(Float32, size(cost)) :
+                       Float32.(cost ./ maximum(cost))
+C0_famd = normalize_cost(pairwise(SqEuclidean(), XA_famd, XB_famd; dims = 2))
+C0_gower = normalize_cost(D_gower .^ 2)</code></pre><p><code>D_gower</code> is the raw Gower distance. <code>C0_gower</code> is its square, max-normalized; <code>C0_famd</code> is squared Euclidean distance on FAMD coordinates, max-normalized. Both are <span>$n_A \times n_B$</span>: rows are A subjects and columns are B subjects. The <strong>within</strong> call below uses FAMD distance. The maintained example also supports Gower as an explicit alternative; select <code>D_gower</code> in that call to use it.</p><h2 id="Within-base-optimal-transport"><a class="docs-heading-anchor" href="#Within-base-optimal-transport">Within-base optimal transport</a><a id="Within-base-optimal-transport-1"></a><a class="docs-heading-anchor-permalink" href="#Within-base-optimal-transport" title="Permalink"></a></h2><article><details class="docstring" open="true"><summary id="OptimalTransportDataIntegration.optimize_within_precomputed"><a class="docstring-binding" href="#OptimalTransportDataIntegration.optimize_within_precomputed"><code>OptimalTransportDataIntegration.optimize_within_precomputed</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">optimize_within_precomputed(XA, XB, YA, ZB, D; ...)</code></pre><p>Fit the package&#39;s discrete within-base LP using prepared data. <code>XA</code> and <code>XB</code> are integer-valued covariate support matrices (features × subjects), <code>YA</code> and <code>ZB</code> are one-hot/probability matrices (classes × subjects), and <code>D</code> is the precomputed A-by-B cross-base distance matrix. The return value contains probabilities and modal predictions for <code>Z</code> in A and <code>Y</code> in B.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/b8edb52161b2823f0cff8e3cfcf86edcc99508ec/src/precomputed_real_data.jl#L59-L67">source</a></section></details></article><p>The <strong>within</strong> LP aggregates identical discrete support values in <code>X</code>. The precomputed <code>D</code> matrix supplies the cross-base subject distances used to build the outcome-pair costs. The call below uses FAMD distance:</p><pre><code class="language-julia hljs">XA_within = Matrix{Int}(permutedims(X[1:nA, :]))
+XB_within = Matrix{Int}(permutedims(X[(nA + 1):end, :]))
+D_within = pairwise(Euclidean(), XA_famd, XB_famd; dims = 2)
+
+within_result = optimize_within_precomputed(
+    XA_within, XB_within, YA, ZB, D_within;
+    alpha = 0.4,
+    lambda = 0.1,
+    percent_closest = 1.0,
+)
+
+predZA = within_result.prediction_za
+predYB = within_result.prediction_yb</code></pre><p>To use the Gower alternative, replace <code>D_within</code> with <code>D_gower</code>; do not change the discrete support or the algorithm. Naming the matrices makes the selected distance explicit.</p><p>The <strong>within</strong> output includes the <code>Y</code>-by-predicted-<code>Z</code> table as percentages and, for comparison, its reverse. Maximum prediction probabilities in both directions are summarized by <code>(observed outcome, predicted outcome)</code>. The following cells show these outputs without including real-data values:</p><pre><code class="language-julia hljs">tab_within_Z = FreqTables.freqtable(dba.Y, predZA)
+tab_within_Y = FreqTables.freqtable(dbb.Z, predYB)
+round.(tab_within_Z ./ sum(tab_within_Z) .* 100; digits = 2)
+tab_within_Y</code></pre><pre><code class="language-julia hljs">function confidence_summary(truth, prediction, probabilities)
+    max_probability = vec(maximum(probabilities; dims = 2))
+    result = DataFrame(
+        observed = truth,
+        predicted = prediction,
+        max_probability = max_probability,
+    )
+    return combine(
+        groupby(result, [:observed, :predicted]),
+        :max_probability =&gt; (x -&gt; round(mean(x), digits = 2)) =&gt; :mean_probability,
+        :max_probability =&gt; (x -&gt; round(std(x), digits = 2)) =&gt; :std_probability,
+    )
+end
+
+confidence_ZA = confidence_summary(dba.Y, predZA, within_result.probabilities_za)
+confidence_YB = confidence_summary(dbb.Z, predYB, within_result.probabilities_yb)
+confidence_ZA, confidence_YB</code></pre><p>The education-category crosswalk is <code>Y1 → Z1</code>, <code>Y2 → Z2</code>, <code>Y3 → Z3</code>, and <code>Y4 → {Z4, Z5, Z6}</code>. Since the final three Z categories all correspond to Y4, accuracy should use this grouping rather than an ambiguous diagonal term:</p><pre><code class="language-julia hljs">z_to_y = [1, 2, 3, 4, 4, 4]
+function crosswalk_accuracy(predicted_ZA, predicted_YB)
+    return (
+        coarse_accuracy_ZA = mean(z_to_y[predicted_ZA] .== dba.Y),
+        coarse_accuracy_YB = mean(predicted_YB .== z_to_y[dbb.Z]),
+    )
+end
+crosswalk_accuracy(predZA, predYB)</code></pre><h2 id="Between-base-transport:-one-hot-covariates"><a class="docs-heading-anchor" href="#Between-base-transport:-one-hot-covariates">Between-base transport: one-hot covariates</a><a id="Between-base-transport:-one-hot-covariates-1"></a><a class="docs-heading-anchor-permalink" href="#Between-base-transport:-one-hot-covariates" title="Permalink"></a></h2><p>The first <strong>between</strong> comparison uses one-hot discrete covariates and <code>JointOTBetweenBases</code>. This is an existing package method, so call it through the standard dispatcher:</p><pre><code class="language-julia hljs">data_onehot = hcat(X_hot_df, data_AB[:, [:Y, :Z, :database]])
+between_onehot = otrecod(
+    data_onehot,
+    JointOTBetweenBases(
+        reg = 0.001,
+        reg_m1 = 0.01,
+        reg_m2 = 0.01,
+        Ylevels = collect(Ylevels),
+        Zlevels = collect(Zlevels),
+    ),
+)
+
+tab_onehot_Z = FreqTables.freqtable(dba.Y, between_onehot.za_pred)
+tab_onehot_Y = FreqTables.freqtable(dbb.Z, between_onehot.yb_pred)
+tab_onehot_Z, tab_onehot_Y
+crosswalk_accuracy(between_onehot.za_pred, between_onehot.yb_pred)</code></pre><h2 id="Between-base-transport:-FAMD-coordinates"><a class="docs-heading-anchor" href="#Between-base-transport:-FAMD-coordinates">Between-base transport: FAMD coordinates</a><a id="Between-base-transport:-FAMD-coordinates-1"></a><a class="docs-heading-anchor-permalink" href="#Between-base-transport:-FAMD-coordinates" title="Permalink"></a></h2><p>The FAMD coordinates are supplied to <code>JointOTBetweenBasesWithPredictors</code>. The precomputed-input function below reuses the same algorithm and receives its initial cost matrix <span>$C_0$</span> explicitly instead of recomputing it internally.</p><article><details class="docstring" open="true"><summary id="OptimalTransportDataIntegration.optimize_between_precomputed"><a class="docstring-binding" href="#OptimalTransportDataIntegration.optimize_between_precomputed"><code>OptimalTransportDataIntegration.optimize_between_precomputed</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">optimize_between_precomputed(XA, XB, YA, ZB, C0; ...)</code></pre><p>Run the existing predictor-based between-base algorithm from prepared arrays. Feature arrays have shape features × subjects; outcome arrays have shape classes × subjects; <code>C0</code> is an already squared and max-normalized base cost matrix of size <code>(nA, nB)</code> with entries in <code>[0, 1]</code>.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/b8edb52161b2823f0cff8e3cfcf86edcc99508ec/src/precomputed_real_data.jl#L120-L127">source</a></section></details></article><pre><code class="language-julia hljs">alpha1 = 1 / length(Ylevels)
+alpha2 = 1 / length(Zlevels)
+between_famd = optimize_between_precomputed(
+    XA_famd, XB_famd, YA, ZB, C0_famd;
+    reg = 0.001,
+    reg_m1 = 0.01,
+    reg_m2 = 0.01,
+    alpha1,
+    alpha2,
+)
+yb_famd, za_famd = between_famd
+
+tab_famd_Z = FreqTables.freqtable(dba.Y, za_famd)
+tab_famd_Y = FreqTables.freqtable(dbb.Z, yb_famd)
+tab_famd_Z, tab_famd_Y
+crosswalk_accuracy(za_famd, yb_famd)</code></pre><p>The weights <span>$1/|Y|$</span> and <span>$1/|Z|$</span> use inverse class counts for the cross-entropy terms; they are not presented as optimized weights.</p><h2 id="Between-base-transport:-Gower-cost"><a class="docs-heading-anchor" href="#Between-base-transport:-Gower-cost">Between-base transport: Gower cost</a><a id="Between-base-transport:-Gower-cost-1"></a><a class="docs-heading-anchor-permalink" href="#Between-base-transport:-Gower-cost" title="Permalink"></a></h2><p>The Gower variant trains two predictors on <code>[X; Y]</code> in base A and <code>[X; Z]</code> in base B, then updates the transport cost at each iteration. <code>optimize_between_precomputed</code> runs the package algorithm, using raw covariates as features and the Gower cost prepared above. This replaces duplicated BCD loops, Flux models, and loss code.</p><pre><code class="language-julia hljs">XA_raw = Float32.(permutedims(Matrix(A_values)))
+XB_raw = Float32.(permutedims(Matrix(B_values)))
+between_gower = optimize_between_precomputed(
+    XA_raw, XB_raw, YA, ZB, C0_gower;
+    reg = 0.001,
+    reg_m1 = 0.01,
+    reg_m2 = 0.01,
+    iterations = 10,
+    learning_rate = 0.01,
+    batchsize = 444,
+    epochs = 1000,
+    hidden_layer_size = 10,
+    alpha1,
+    alpha2,
+)
+yb_gower, za_gower = between_gower
+
+tab_gower_Z = FreqTables.freqtable(dba.Y, za_gower)
+tab_gower_Y = FreqTables.freqtable(dbb.Z, yb_gower)
+tab_gower_Z, tab_gower_Y
+crosswalk_accuracy(za_gower, yb_gower)</code></pre><p>The weights are set to <span>$1/|Y|$</span> and <span>$1/|Z|$</span>. The training hyperparameters use a reference configuration and are not the result of a parameter search.</p><h2 id="Covariate-transport:-selecting-reg_m1-and-reg_m2"><a class="docs-heading-anchor" href="#Covariate-transport:-selecting-reg_m1-and-reg_m2">Covariate transport: selecting <code>reg_m1</code> and <code>reg_m2</code></a><a id="Covariate-transport:-selecting-reg_m1-and-reg_m2-1"></a><a class="docs-heading-anchor-permalink" href="#Covariate-transport:-selecting-reg_m1-and-reg_m2" title="Permalink"></a></h2><p>The search grid for <code>reg_m1</code> and <code>reg_m2</code> is <code>[0.01, 0.1, 0.5, 1.0]</code>, with <code>reg = 0.001</code>. For each coupling, the script reconstructs covariates in B from those in A and computes the Gower reconstruction cost. A candidate is invalid if any subject in B has no transported mass. This criterion selects covariate-reconstruction parameters; it does not measure outcome accuracy.</p><pre><code class="language-julia hljs">include(joinpath(pwd(), &quot;examples&quot;, &quot;optimize_real_data_gower.jl&quot;))
+
+gower_search = optimize_real_data_gower(
+    data;
+    reg_m1_list = [0.01, 0.1, 0.5, 1.0],
+    reg_m2_list = [0.01, 0.1, 0.5, 1.0],
+    reg = 0.001,
+)
+
+sort(DataFrame(gower_search.candidates), :cost)
+gower_search.best</code></pre><p>When run, the script prints each cost or invalid-mass status, then the best valid parameter pair. This guide does not state any candidate or cost values.</p><h2 id="Methodological-notes-and-outputs"><a class="docs-heading-anchor" href="#Methodological-notes-and-outputs">Methodological notes and outputs</a><a id="Methodological-notes-and-outputs-1"></a><a class="docs-heading-anchor-permalink" href="#Methodological-notes-and-outputs" title="Permalink"></a></h2><ul><li>The <strong>within</strong> computation uses FAMD distances between subjects; raw Gower distance is available as an alternative. Keeping <code>D_gower</code> and <code>D_within</code> separate makes this choice explicit.</li><li>FAMD preprocessing centers categorical indicators and uses population variance for continuous variables. Compared with uncentered indicators and sample-standard-deviation scaling, coordinates and results may differ.</li><li>The three <strong>between</strong> analyses are distinct: one-hot covariates with <code>JointOTBetweenBases</code>, FAMD features with an FAMD-derived initial cost, and raw features with a Gower-derived initial cost.</li><li>The Gower variant uses the package&#39;s probability-based cross-entropy on softmax outputs, with numerical protection. It differs from a threshold-style loss that treats outputs as exactly 1 or not 1.</li><li>Outputs include observed-versus-predicted frequency tables, prediction- confidence summaries, and covariate reconstruction costs. The cells show how to produce them without displaying, saving, or assuming real-data results.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../parameter_optimization/">« Parameter optimization</a><a class="docs-footer-nextpage" href="../simulations/">Numerical experiments »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 11 December 2026 10:53">Friday 11 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
