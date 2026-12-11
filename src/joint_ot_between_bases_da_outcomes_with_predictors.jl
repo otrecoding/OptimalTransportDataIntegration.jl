@@ -55,7 +55,7 @@ Combines covariate-based matching with outcome prediction flexibility.
 - **Training loss**: Logit cross-entropy against the transported outcome distributions;
   this variant does not feed a cross-entropy loss back into transport costs
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
-- **Prediction**: Uses softmax probabilities, then argmax for final discrete predictions
+- **Prediction**: Uses the argmax of network logits for final discrete predictions
 
 # See Also
 - [`joint_ot_between_bases_da_outcomes`](@ref): Similar approach (outcomes) without explicit predictors
@@ -135,8 +135,8 @@ function joint_ot_between_bases_da_outcomes_with_predictors(
         return
     end
 
-    YBpred = Flux.softmax(modelXYA(XB))
-    ZApred = Flux.softmax(modelXZB(XA))
+    YBpred = modelXYA(XB)
+    ZApred = modelXZB(XA)
 
     G = ones(Float32, length(wa), length(wb))
 
@@ -155,8 +155,8 @@ function joint_ot_between_bases_da_outcomes_with_predictors(
     train!(modelXYA, XB, YBt)
     train!(modelXZB, XA, ZAt)
 
-    YBpred .= Flux.softmax(modelXYA(XB))
-    ZApred .= Flux.softmax(modelXZB(XA))
+    YBpred .= modelXYA(XB)
+    ZApred .= modelXZB(XA)
 
     return Flux.onecold(YBpred), Flux.onecold(ZApred)
 

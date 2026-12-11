@@ -1,6 +1,5 @@
 using CategoricalArrays
 using DataFrames
-import Flux
 import Statistics: median
 
 function discretize(data)
@@ -10,11 +9,6 @@ function discretize(data)
     dba = subset(data, :database => ByRow(==(1)))
     dbb = subset(data, :database => ByRow(==(2)))
     cols = names(dba, r"^X")
-    Ylevels = 1:4
-    Zlevels = 1:6
-    YA = Flux.onehotbatch(dba.Y, Ylevels)
-    ZB = Flux.onehotbatch(dbb.Z, Zlevels)
-
     XA = dba[:, cols]
     XB = dbb[:, cols]
 

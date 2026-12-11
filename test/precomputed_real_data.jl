@@ -20,11 +20,13 @@ using StatsBase
     XA = reshape([1, 1, 2, 2, 3, 3], 1, :)
     XB = reshape([1, 1, 2, 2, 1, 2], 1, :)
     YA = Float32.([1 0 1 0 1 0; 0 1 0 1 0 1])
-    ZB = Float32.([
-        1 1 0 0 0 0
-        0 0 1 1 0 0
-        0 0 0 0 1 1
-    ])
+    ZB = Float32.(
+        [
+            1 1 0 0 0 0
+            0 0 1 1 0 0
+            0 0 0 0 1 1
+        ]
+    )
     within = ot.optimize_within_precomputed(XA, XB, YA, ZB, D; alpha = 0.0, lambda = 0.0)
     @test size(within.probabilities_za) == (6, 3)
     @test size(within.probabilities_yb) == (6, 2)
@@ -53,4 +55,3 @@ using StatsBase
         XA_features, XB_features, YA, ZB, 2 .* C0
     )
 end
-
