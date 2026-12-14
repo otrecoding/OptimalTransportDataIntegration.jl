@@ -184,6 +184,9 @@ of the method. It gives you the error on ``Y``, ``Z`` and both outcomes.
 The Timoun Cephalgy Dataset (La cohorte mère-enfant TIMOUN (Inserm / Irset))
 example `examples/real_data.jl` returns probability
 predictions by default for both within- and between-base methods.
+The dataset is not included in or shareable through this repository. Users must
+obtain their own workbook through authorized channels; the access or download
+location is currently unknown and needs confirmation with the dataset custodians.
 `main_real_data(path; method=:within)` returns a named tuple: `za_pred` contains predictions for Z in base A and
 `yb_pred` for Y in base B. Each matrix has subjects in rows and outcome
 categories in columns, ordered as `1:5` for Z and `1:3` for Y. The between
@@ -202,7 +205,8 @@ The workflow maps X5 codes 3, 4, 5, 6, and 12 to 1 through 5. Pass
 `hard_labels=true` to the example function to
 return the most probable category per subject instead; summaries still use the
 full probabilities. The package's existing `otrecod` hard-label API is unchanged.
-The example requires XLSX and a suitable local input file.
+The example requires its `examples` environment and a suitable local input file;
+see the [within-base guide](real_data_experiment.md) for setup.
 
 The package provides two optimal-transport recoding methods, each with a
 dedicated guide: [transport within a data source](joint_ot_within_base.md)

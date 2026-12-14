@@ -11,11 +11,16 @@ For the revised between-base experiment, see
 [between-base transport](real_data_between.md). No observations or results are
 included here.
 
+The TIMOUN dataset is not included in or shareable through this repository.
+Obtain it through authorized channels and provide your own local workbook.
+The access or download location is currently unknown and needs to be confirmed
+with the dataset custodians.
+
 For an executable version of this workflow, from the repository root run:
 
 ```shell
-julia --project -e 'using Pkg; Pkg.instantiate()'
-julia --project examples/real_data.jl within /path/to/workbook.xlsx
+julia --project=examples -e 'using Pkg; Pkg.instantiate()'
+julia --project=examples examples/real_data.jl within /path/to/workbook.xlsx
 ```
 
 Replace the path with your local workbook; it is only read, never modified.
@@ -37,7 +42,7 @@ original tables and must not be presented as a reproduction of their values.
 
 ## Preparation
 
-Run from the repository root in an environment with the package, `XLSX`,
+Run from the repository root with `julia --project=examples` in an environment with the package, `XLSX`,
 `DataFrames`, `Flux`, and `Statistics`. The helper reads no files on its own.
 The first sheet must have columns `database`, `X1`–`X5`, `Y`, and `Z`.
 `X1` and `X4` are continuous; `X2`, `X3`, and `X5` are integer-coded

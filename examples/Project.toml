@@ -1,0 +1,21 @@
+[deps]
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+Distances = "b4f34e82-e78d-54a5-968a-f98e89d6e8f7"
+Flux = "587475ba-b771-5e3f-ad9e-33799f191a9c"
+OptimalTransportDataIntegration = "f00d1d04-589e-4742-a825-5ec24d3c488e"
+PythonOT = "3c485715-4278-42b2-9b5f-8f00e43c12ef"
+XLSX = "fdbf4ff8-1666-58a4-91e7-1b58723a45e0"
+
+[sources]
+OptimalTransportDataIntegration = {path = ".."}
+PythonOT = {rev = "main", url = "https://github.com/pnavaro/PythonOT.jl"}
+
+[compat]
+CSV = "0.10"
+DataFrames = "1.6"
+Distances = "0.10"
+Flux = "0.14, 0.15, 0.16"
+PythonOT = "0.1.6"
+XLSX = "0.13.5"
+julia = "1"

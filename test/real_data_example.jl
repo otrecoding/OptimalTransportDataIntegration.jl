@@ -31,7 +31,7 @@ include(joinpath(@__DIR__, "..", "examples", "real_data.jl"))
         @test length(labels.za_pred) == length(labels.yb_pred) == 5
         @test all(in(1:5), labels.za_pred) && all(in(1:3), labels.yb_pred)
         script = joinpath(@__DIR__, "..", "examples", "real_data.jl")
-        project = joinpath(@__DIR__, "..")
+        project = dirname(Base.active_project())
         output = Base.read(`$(Base.julia_cmd()) --startup-file=no --project=$project $script within $path`, String)
         @test occursin("Z in A by observed Y and predicted Z", output)
     end

@@ -60,6 +60,6 @@ end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     length(ARGS) == 2 ||
-        throw(ArgumentError("usage: julia --project examples/real_data.jl within|between /path/to/workbook.xlsx"))
+        throw(ArgumentError("usage: julia --project=examples examples/real_data.jl within|between /path/to/workbook.xlsx"))
     main_real_data(ARGS[2]; method = Symbol(ARGS[1]))
 end

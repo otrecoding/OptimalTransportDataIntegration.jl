@@ -11,8 +11,6 @@ using Statistics
 using StatsBase
 using Test
 
-include(joinpath(@__DIR__, "..", "examples", "discretize.jl"))
-
 @testset "Synthetic mixed-covariate solver flow" begin
     ot = OptimalTransportDataIntegration
     n = 24
@@ -65,11 +63,15 @@ include(joinpath(@__DIR__, "..", "examples", "discretize.jl"))
     XB_famd = Float32.(permutedims(coordinates[(n + 1):end, :]))
     D_famd = pairwise(Euclidean(), XA_famd, XB_famd; dims = 2)
 
-    X_support, _ = discretize(data)
-    other_outcomes = copy(data)
-    other_outcomes.Y[1] = 5
-    other_outcomes.Z[n + 1] = 7
-    @test first(discretize(other_outcomes)) == X_support
+    columns = Vector{Int}[]
+    for column in continuous
+        bins = vcat(-Inf, quantile(data[!, column], [0.25, 0.5, 0.75]), Inf)
+        push!(columns, searchsortedlast.(Ref(bins), vcat(base_a[!, column], base_b[!, column])))
+    end
+    for column in categorical_columns
+        push!(columns, Int.(vcat(base_a[!, column], base_b[!, column])))
+    end
+    X_support = stack(columns)
     within = ot.optimize_within_precomputed(
         Matrix{Int}(permutedims(X_support[1:n, :])),
         Matrix{Int}(permutedims(X_support[(n + 1):end, :])),

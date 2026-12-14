@@ -39,7 +39,9 @@ to overwrite an existing file.
 
 ## Export pooled data and import coordinates in Julia
 
-Run this example from the repository root. The preparation uses the same
+Run this example from the repository root using `julia --project=examples`
+after instantiating the example environment as described on the within page.
+The preparation uses the same
 outcome mapping and X5 recoding as the between page. A and B are concatenated
 before fitting **one** FAMD; the returned IDs are checked before splitting.
 The temporary files contain covariates, so use a trusted local machine and

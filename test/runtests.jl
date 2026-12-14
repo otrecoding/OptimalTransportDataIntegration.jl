@@ -24,6 +24,10 @@ module RealDataGowerSearchTests
     include("real_data_gower_search.jl")
 end
 
+module MixedCovariateSolverFlowTests
+    include("mixed_covariate_solver_flow.jl")
+end
+
 @testset "Within-base zero cases" begin
     ot = OptimalTransportDataIntegration
     base = [1, 1, 2, 2]

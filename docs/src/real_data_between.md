@@ -13,9 +13,15 @@ overall base percentages with means and standard deviations of the predicted
 class probabilities. The revised categories are three-by-five, so these
 results are not the original paper tables.
 
+The TIMOUN dataset is not included in or shareable through this repository.
+Provide your own workbook obtained through authorized channels; the access or
+download location is currently unknown and needs confirmation with the dataset
+custodians.
+
 For an executable version, run
-`julia --project examples/real_data.jl between /path/to/workbook.xlsx` from
-the repository root after installing the dependencies. It prints per-category
+`julia --project=examples examples/real_data.jl between /path/to/workbook.xlsx` from
+the repository root after instantiating the example environment as described on
+the within-base page. It prints per-category
 means, sample variances and sample standard deviations as well as grouped
 mean and sample standard deviation tables, and does not modify the workbook.
 
