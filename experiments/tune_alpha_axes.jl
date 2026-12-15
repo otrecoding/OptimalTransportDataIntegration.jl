@@ -35,12 +35,14 @@ function tune_alpha_axes(;
         alpha1_grid = [0.0],
         alpha2_grid = alpha2_grid,
         initial_alpha2 = first(alpha2_grid),
+        progress_label = "Alpha2 axis candidates",
     )
     alpha1_for_yb = tune_alpha_weights(;
         shared_options...,
         alpha1_grid = alpha1_grid,
         alpha2_grid = [0.0],
         initial_alpha2 = 0.0,
+        progress_label = "Alpha1 axis candidates",
     )
     return (alpha2_for_za = alpha2_for_za, alpha1_for_yb = alpha1_for_yb)
 end
@@ -78,7 +80,7 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     nsimulations = length(ARGS) >= 1 ? parse(Int, ARGS[1]) : 100
     validation_seed = length(ARGS) >= 2 ? parse(Int, ARGS[2]) : 20261123
     sample_size = length(ARGS) >= 3 ? parse(Int, ARGS[3]) : 1000
-    workers = length(ARGS) >= 4 ? parse(Int, ARGS[4]) : min(4, max(1, Sys.CPU_THREADS - 1))
+    workers = length(ARGS) >= 4 ? parse(Int, ARGS[4]) : experiment_default_workers()
     sample_size >= 2 || throw(ArgumentError("sample_size must be at least 2"))
     results = tune_alpha_axes(;
         params = DataParameters(nA = sample_size, nB = sample_size),

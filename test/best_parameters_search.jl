@@ -43,7 +43,7 @@ end
     @test options.nsimulations == 100
     @test options.seed == CONTINUOUS_BETWEEN_SEARCH_SEED
     @test options.output == CONTINUOUS_BETWEEN_SEARCH_OUTPUT
-    @test options.workers == 12
+    @test options.workers == experiment_default_workers()
     @test parse_continuous_between_search_args(
         ["--nsimulations", "3", "--seed", "52", "--workers", "0"]
     ) ==

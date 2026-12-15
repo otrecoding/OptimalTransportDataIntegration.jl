@@ -5,6 +5,11 @@ method parameters. They are experiment scripts, not a general-purpose tuner:
 they generate data with known outcomes, run each candidate configuration, and
 write the resulting accuracies to CSV files.
 
+Experiments print completed/total work and elapsed time to standard error.
+Parallel parameter searches report completed candidate batches from the master;
+each candidate can take a long time because it contains multiple simulations.
+Already running processes need to be restarted to use updated reporting.
+
 ## Parameters covered by the experiments
 
 | Method and data | Parameters varied | Candidate values |
@@ -27,12 +32,13 @@ from [`experiments/alpha_weights.jl`](https://github.com/otrecoding/OptimalTrans
 scenario 2. Optional CLI overrides apply to both scenarios:
 
 ```sh
-julia --project experiments/best_parameters.jl \
-  --nsimulations 100 --seed 20261210 --workers 12 \
+JULIA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  julia --project experiments/best_parameters.jl \
+  --nsimulations 100 --seed 20261210 --workers 4 \
   --output best_parameters_between_continuous.csv
 ```
 
-`--workers` defaults to 12; set it to `0` to run sequentially or another
+`--workers` defaults to at most 4; set it to `0` to run sequentially or another
 nonnegative number to choose a different pool size. `--nsimulations` and
 `--seed` can be reduced or changed for a smaller reproducible run. The default
 seed is `20261210`, distinct from the alpha
@@ -43,10 +49,27 @@ datasets and matched model-training seeds, supporting paired comparisons.
 Repeating a run with the same seed and environment reproduces the data and
 training seeds; numerical results may still vary across software or hardware
 environments. Workers are local Julia processes and are started and stopped by
-the script; only workers created by this invocation are removed. Each worker
-uses one Julia thread. On machines with threaded BLAS, limiting BLAS threads
-(for example `OPENBLAS_NUM_THREADS=1`) can avoid oversubscribing CPUs when
-running twelve workers.
+the script; only workers created by this invocation are removed. Workers use
+one Julia thread by default; `OTDI_WORKER_THREADS` overrides this. Worker
+OpenBLAS, MKL and OpenMP thread counts default to 1 unless their environment
+variables are set. The default worker count reserves the master's Julia or BLAS
+threads and respects `SLURM_CPUS_PER_TASK` when set. It may fall to zero.
+Other scheduler or container CPU limits and available memory are not detected:
+choose an explicit worker count within the allocation and memory budget.
+For alpha-tuning scripts, pass the desired worker count as the final positional
+argument instead of `--workers`. For the 96-logical-CPU server, the command above
+uses four single-threaded workers conservatively; benchmark and increase the
+count only if the allocation and memory allow it. Running jobs are unchanged.
+For example, launch alpha tuning with:
+
+```sh
+JULIA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  julia --project experiments/tune_alpha_weights.jl 100 20261123 1000 0 4
+```
+
+Julia's master thread count must be set at launch; the scripts cannot change it
+after Julia starts. Thread-count environment variables used by the default
+worker calculation must be positive integers.
 
 The result CSV records the method, scenario, fixed weights, random seeds,
 candidate parameters, and per-simulation accuracies. To compare candidates,
@@ -99,7 +122,7 @@ end
 Run the default search from the repository root with:
 
 ```sh
-julia --project experiments/best_parameters.jl --nsimulations 100 --workers 12
+julia --project experiments/best_parameters.jl --nsimulations 100 --workers 4
 julia --project experiments/best_reg_m.jl
 ```
 

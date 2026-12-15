@@ -14,6 +14,8 @@ include("precomputed_real_data.jl")
 
 include("best_parameters_search.jl")
 
+include("run_all_experiments.jl")
+
 include("softmax_predictors.jl")
 
 include("revised_real_data.jl")
@@ -213,6 +215,7 @@ end
 
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
+include("experiment_progress.jl")
 
 @testset "Alpha weight validation search" begin
     params = DataParameters(nA = 40, nB = 40)

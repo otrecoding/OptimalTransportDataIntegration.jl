@@ -10,6 +10,9 @@ function main(nsimulations::Int)
     shift = ([0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1])
     nA = 500
     nB = 500
+    progress = ExperimentProgress(
+        "Marginal-regularization fits", length(shift) * nsimulations * length(reg_m_values)
+    )
 
     return open(outfile, "w") do io
 
@@ -31,6 +34,7 @@ function main(nsimulations::Int)
                     )
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) reg_m estyb estza est scenario])
+                    advance!(progress)
                 end
             end
 

@@ -9,6 +9,7 @@ function computing_time(nsimulations)
 
     params = DataParameters()
     outfile = "computing_time.txt"
+    progress = ExperimentProgress("Computing-time simulations", 4 * nsimulations)
 
     return open(outfile, "w") do io
 
@@ -36,6 +37,7 @@ function computing_time(nsimulations)
 
                 @timeit to "c-sl" result = otrecod(data, SimpleLearning())
 
+                advance!(progress)
             end
 
             rng = DiscreteDataGenerator(params, scenario = scenario)
@@ -57,6 +59,7 @@ function computing_time(nsimulations)
 
                 @timeit to "d-sl" result = otrecod(data, SimpleLearning())
 
+                advance!(progress)
             end
 
         end

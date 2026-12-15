@@ -47,6 +47,8 @@ include(joinpath(@__DIR__, "..", "examples", "prepare_real_data.jl"))
     @test size(result.probabilities_yb) == (5, 3)
     @test all(isfinite, result.probabilities_za)
     @test all(isfinite, result.probabilities_yb)
+    @test minimum(result.probabilities_za) >= -1.0e-8
+    @test minimum(result.probabilities_yb) >= -1.0e-8
     instance = result.instance
     ot = OptimalTransportDataIntegration
     @test all(iszero, ot.average_distance_to_closest(instance, 0.01))

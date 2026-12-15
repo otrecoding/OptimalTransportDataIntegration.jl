@@ -5,6 +5,13 @@ using Printf
 using Random
 using Statistics
 
+if !isdefined(@__MODULE__, :ExperimentProgress)
+    include(joinpath(@__DIR__, "progress.jl"))
+end
+if !isdefined(@__MODULE__, :experiment_default_workers)
+    include(joinpath(@__DIR__, "parallel_config.jl"))
+end
+
 const TUNING_ALPHA1_GRID = collect(0.0:0.5:4.0)
 const TUNING_ALPHA2_GRID = collect(0.0:0.5:4.0)
 
@@ -23,6 +30,8 @@ function tune_alpha_weights(;
         hidden_layer_size = 10,
         learning_rate = 0.01,
         on_candidate = nothing,
+        progress_io = stderr,
+        progress_label = "Alpha tuning candidates",
     )
     nsimulations > 0 || throw(ArgumentError("nsimulations must be positive"))
     iterations >= 2 || throw(ArgumentError("iterations must be at least 2 for weights to affect predictions"))
@@ -42,6 +51,12 @@ function tune_alpha_weights(;
         accuracy_yb = Float64[], accuracy_za = Float64[], accuracy = Float64[]
     )
 
+    candidate_jobs = [
+        (scenario, delta, alpha1, alpha2)
+            for scenario in 1:2, delta in deltas, alpha1 in alpha1_grid, alpha2 in alpha2_grid
+    ]
+    progress = ExperimentProgress(progress_label, length(candidate_jobs); io = progress_io)
+
     validation_data = Dict{Tuple{Int, Float64}, Vector{DataFrame}}()
     training_seeds = Dict{Tuple{Int, Float64}, Vector{UInt64}}()
     for scenario in 1:2, delta in deltas
@@ -55,10 +70,6 @@ function tune_alpha_weights(;
             rand(MersenneTwister(validation_seed + scenario - 1), UInt64, nsimulations)
     end
 
-    candidate_jobs = [
-        (scenario, delta, alpha1, alpha2)
-            for scenario in 1:2, delta in deltas, alpha1 in alpha1_grid, alpha2 in alpha2_grid
-    ]
     score_candidate = job -> begin
         scenario, delta, alpha1, alpha2 = job
         method = JointOTBetweenBasesWithPredictors(;
@@ -87,10 +98,13 @@ function tune_alpha_weights(;
             result = score_candidate(job)
             push!(scores, result)
             on_candidate === nothing || on_candidate(result)
+            advance!(progress)
         end
     else
         project_file = joinpath(dirname(@__DIR__), "Project.toml")
-        added_workers = addprocs(workers; exeflags = "--project=$(dirname(project_file))")
+        worker_threads = experiment_worker_threads()
+        worker_exeflags = `--project=$(dirname(project_file)) --threads=$worker_threads`
+        added_workers = addprocs(workers; exeflags = worker_exeflags, env = experiment_worker_environment())
         try
             for worker in added_workers
                 remotecall_fetch(
@@ -106,6 +120,7 @@ function tune_alpha_weights(;
                 for result in pmap(score_candidate, pool, batch)
                     push!(scores, result)
                     on_candidate === nothing || on_candidate(result)
+                    advance!(progress)
                 end
             end
         finally
@@ -162,7 +177,7 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     validation_seed = 20261123
     sample_size = 1000
     initial_alpha2 = 0.0
-    workers = min(4, max(1, Sys.CPU_THREADS - 1))
+    workers = experiment_default_workers()
     if length(ARGS) >= 1
         nsimulations = parse(Int, ARGS[1])
     end

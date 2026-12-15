@@ -9,7 +9,6 @@ const CONTINUOUS_BETWEEN_REG_M_GRID = [0.01, 0.05, 0.1, 0.25, 0.5, 0.75]
 const CONTINUOUS_BETWEEN_SEARCH_SEED = 20261210
 const CONTINUOUS_BETWEEN_SEARCH_OUTPUT = "best_parameters_between_continuous.csv"
 const CONTINUOUS_BETWEEN_SEARCH_METHOD = "JointOTBetweenBasesWithPredictors"
-const CONTINUOUS_BETWEEN_SEARCH_WORKERS = 12
 
 function best_parameters_continuous(start, stop; alpha1 = nothing, alpha2 = nothing)
 
@@ -25,6 +24,10 @@ function best_parameters_continuous(start, stop; alpha1 = nothing, alpha2 = noth
     reg_m = [0.01, 0.05, 0.1, 0.25, 0.5, 0.75]
     params = DataParameters()
     discrete = false
+    progress = ExperimentProgress(
+        "Continuous parameter fits",
+        2 * length(start:stop) * (length(alpha) * length(lambda) + length(reg) * length(reg_m))
+    )
 
     outfile = "best_parameters_continuous.csv"
     header = [
@@ -62,6 +65,7 @@ function best_parameters_continuous(start, stop; alpha1 = nothing, alpha2 = noth
                         i m λ est_yb est_za est "within" scenario discrete missing missing missing missing
                         ]
                     )
+                    advance!(progress)
 
                 end
 
@@ -78,6 +82,7 @@ function best_parameters_continuous(start, stop; alpha1 = nothing, alpha2 = noth
                         i missing missing est_yb est_za est "between" scenario discrete r r_m weight1 weight2
                         ]
                     )
+                    advance!(progress)
 
                 end
 
@@ -161,18 +166,29 @@ end
 
 function evaluate_continuous_between_candidates(
         candidate_jobs, datasets_by_scenario;
-        workers::Integer = CONTINUOUS_BETWEEN_SEARCH_WORKERS,
+        workers::Integer = experiment_default_workers(),
         method_settings = (iterations = 10, epochs = 1000),
+        progress_io = stderr,
     )
     workers >= 0 || throw(ArgumentError("workers must be nonnegative"))
     score_candidate = job -> score_continuous_between_candidate(
         job, datasets_by_scenario; method_settings
     )
-    workers == 0 && return map(score_candidate, candidate_jobs)
+    progress = ExperimentProgress(
+        "Continuous between-parameter candidates", length(candidate_jobs); io = progress_io
+    )
+    if workers == 0
+        return map(candidate_jobs) do job
+            result = score_candidate(job)
+            advance!(progress)
+            result
+        end
+    end
 
     project_file = joinpath(dirname(@__DIR__), "Project.toml")
-    worker_exeflags = `--project=$(dirname(project_file)) --threads=1`
-    added_workers = addprocs(workers; exeflags = worker_exeflags)
+    worker_threads = experiment_worker_threads()
+    worker_exeflags = `--project=$(dirname(project_file)) --threads=$worker_threads`
+    added_workers = addprocs(workers; exeflags = worker_exeflags, env = experiment_worker_environment())
     try
         for worker in added_workers
             remotecall_fetch(Core.eval, worker, Main, :(using OptimalTransportDataIntegration, Random))
@@ -181,7 +197,15 @@ function evaluate_continuous_between_candidates(
             abspath(worker_project) == abspath(project_file) ||
                 error("Worker $worker loaded unexpected project: $worker_project")
         end
-        return pmap(score_candidate, WorkerPool(added_workers), candidate_jobs)
+        pool = WorkerPool(added_workers)
+        results = []
+        for batch in Iterators.partition(candidate_jobs, workers)
+            for result in pmap(score_candidate, pool, batch)
+                push!(results, result)
+                advance!(progress)
+            end
+        end
+        return reshape(results, size(candidate_jobs))
     finally
         rmprocs(added_workers)
     end
@@ -216,7 +240,8 @@ end
 """
     best_parameters_continuous_between(nsimulations=100; params=DataParameters(), seed=20261210,
                                        output="best_parameters_between_continuous.csv",
-                                       alpha1=nothing, alpha2=nothing, workers=12)
+                                       alpha1=nothing, alpha2=nothing,
+                                       workers=experiment_default_workers())
 
 Search `reg` and equal marginal relaxations (`reg_m1 = reg_m2`) for
 `JointOTBetweenBasesWithPredictors` on continuous data in scenarios 1 and 2.
@@ -228,7 +253,7 @@ function best_parameters_continuous_between(
         params::DataParameters = DataParameters(),
         seed::Integer = CONTINUOUS_BETWEEN_SEARCH_SEED,
         output::AbstractString = CONTINUOUS_BETWEEN_SEARCH_OUTPUT,
-        workers::Integer = CONTINUOUS_BETWEEN_SEARCH_WORKERS,
+        workers::Integer = experiment_default_workers(),
         alpha1 = nothing,
         alpha2 = nothing,
     )
@@ -281,6 +306,10 @@ function best_parameters_discrete(start, stop; alpha1 = nothing, alpha2 = nothin
     params = DataParameters()
     scenario = 1
     discrete = false
+    progress = ExperimentProgress(
+        "Discrete parameter fits",
+        2 * length(start:stop) * (length(alpha) * length(lambda) + length(reg) * length(reg_m))
+    )
 
     outfile = "best_parameters_discrete.csv"
     header = [
@@ -318,6 +347,7 @@ function best_parameters_discrete(start, stop; alpha1 = nothing, alpha2 = nothin
                         i m λ est_yb est_za est "within" scenario discrete missing missing missing missing
                         ]
                     )
+                    advance!(progress)
 
                 end
 
@@ -334,6 +364,7 @@ function best_parameters_discrete(start, stop; alpha1 = nothing, alpha2 = nothin
                         i missing missing est_yb est_za est "between" scenario discrete r r_m weight1 weight2
                         ]
                     )
+                    advance!(progress)
 
                 end
 
@@ -399,7 +430,7 @@ function parse_continuous_between_search_args(args)
         nsimulations = 100,
         seed = CONTINUOUS_BETWEEN_SEARCH_SEED,
         output = CONTINUOUS_BETWEEN_SEARCH_OUTPUT,
-        workers = CONTINUOUS_BETWEEN_SEARCH_WORKERS,
+        workers = experiment_default_workers(),
         alpha1 = nothing,
         alpha2 = nothing,
     )
