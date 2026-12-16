@@ -244,9 +244,9 @@ include("experiment_progress.jl")
         params, nsimulations = 1, validation_seed = 314159,
         iterations = 2, epochs = 1, batchsize = 32,
     )
-    @test nrow(full_grid) == 324
+    @test nrow(full_grid) == 162
     @test Set((r.scenario, r.delta, r.alpha1, r.alpha2) for r in eachrow(full_grid)) ==
-        Set((scenario, delta, alpha1, alpha2) for scenario in 1:2 for delta in (0.0, 0.25)
+        Set((scenario, delta, alpha1, alpha2) for scenario in 1:2 for delta in (0.0,)
             for alpha1 in 0.0:0.5:4.0 for alpha2 in 0.0:0.5:4.0)
     recorded = NamedTuple[]
     @test tune_alpha_weights(; options..., on_candidate = row -> push!(recorded, row)) == scores
@@ -350,6 +350,15 @@ end
 
 @testset "Alpha axis validation searches" begin
     params = DataParameters(nA = 40, nB = 40)
+    defaults = tune_alpha_axes(;
+        params, nsimulations = 1, validation_seed = 271828,
+        alpha1_grid = [0.0], alpha2_grid = [0.0],
+        iterations = 2, epochs = 1, batchsize = 32,
+    )
+    @test nrow(defaults.alpha2_for_za) == 2
+    @test nrow(defaults.alpha1_for_yb) == 2
+    @test all(iszero, defaults.alpha2_for_za.delta)
+    @test all(iszero, defaults.alpha1_for_yb.delta)
     options = (
         params = params, nsimulations = 1, validation_seed = 271828,
         alpha1_grid = [0.25, 0.5], alpha2_grid = [0.0, 0.00001],

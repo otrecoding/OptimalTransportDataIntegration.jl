@@ -7,10 +7,11 @@ include(joinpath(@__DIR__, "..", "experiments", "best_parameters.jl"))
 
 @testset "Best-parameter cross-entropy weights" begin
     @test sort(collect(keys(ALPHA_WEIGHTS_BY_SCENARIO))) == [1, 2]
-    @test ALPHA_WEIGHTS_BY_SCENARIO[1] == (alpha1 = 2, alpha2 = 1.0e-7)
-    @test ALPHA_WEIGHTS_BY_SCENARIO[2] == (alpha1 = 4, alpha2 = 1.0e-5)
-    @test resolved_experiment_alpha_weights(1) == (alpha1 = 2, alpha2 = 1.0e-7)
-    @test resolved_experiment_alpha_weights(2; alpha1 = 3) == (alpha1 = 3, alpha2 = 1.0e-5)
+    @test ALPHA_WEIGHTS_BY_SCENARIO[1] == (alpha1 = 2.5, alpha2 = 0.0)
+    @test ALPHA_WEIGHTS_BY_SCENARIO[2] == (alpha1 = 3.0, alpha2 = 0.0)
+    @test resolved_experiment_alpha_weights(1) == (alpha1 = 2.5, alpha2 = 0.0)
+    @test resolved_experiment_alpha_weights(2; alpha1 = 0.25) == (alpha1 = 0.25, alpha2 = 0.0)
+    @test resolved_experiment_alpha_weights(1; alpha2 = 0.01) == (alpha1 = 2.5, alpha2 = 0.01)
     @test parse_best_parameters_args(String[]) == (alpha1 = nothing, alpha2 = nothing)
     @test parse_best_parameters_args(["--alpha1", "0.25", "--alpha2", "0.01"]) ==
         (alpha1 = 0.25, alpha2 = 0.01)
@@ -124,8 +125,8 @@ end
         @test all(results.scenario .== 1)
         @test all(results.reg_m1 .== results.reg_m2)
         @test all(results.seed .== 100)
-        @test results.alpha1 == [2, 2]
-        @test results.alpha2 == [1.0e-7, 1.0e-7]
+        @test results.alpha1 == [2.5, 2.5]
+        @test results.alpha2 == [0.0, 0.0]
 
         existing_output = joinpath(directory, "existing.csv")
         write(existing_output, "preserve")

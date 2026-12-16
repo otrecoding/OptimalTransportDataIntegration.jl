@@ -8,7 +8,7 @@ function tune_alpha_axes(;
         validation_seed = 20261123,
         alpha1_grid = TUNING_ALPHA1_GRID,
         alpha2_grid = TUNING_ALPHA2_GRID,
-        deltas = [0.0, 0.25],
+        deltas = [0.0],
         workers = 0,
         iterations = 10,
         epochs = 1000,

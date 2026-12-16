@@ -28,8 +28,9 @@ functions remain available for explicit calls.
 
 The default search reads the fixed scenario-specific cross-entropy weights
 from [`experiments/alpha_weights.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/alpha_weights.jl):
-`alpha1=2, alpha2=1e-7` for scenario 1 and `alpha1=4, alpha2=1e-5` for
-scenario 2. Optional CLI overrides apply to both scenarios:
+`alpha1=2.5, alpha2=0.0` for scenario 1 and `alpha1=3.0, alpha2=0.0` for
+scenario 2. These settings were selected from validation results at `delta=0.0`,
+not independently validated test results. Optional CLI overrides apply to both scenarios:
 
 ```sh
 JULIA_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 \

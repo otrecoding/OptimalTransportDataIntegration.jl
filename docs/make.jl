@@ -16,6 +16,7 @@ makedocs(
         "Real-data between-base experiment" => "real_data_between.md",
         "Real-data FAMD alternatives" => "real_data_famd.md",
         "Numerical experiments" => "simulations.md",
+        "Experiment plots" => "experiment_plots.md",
     ],
     doctest = false,
     warnonly = Documenter.except(),
