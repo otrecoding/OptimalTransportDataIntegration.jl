@@ -38,9 +38,9 @@ esac
                 @test !ispath(run_dir)
                 @test invoke("search", run_dir, "--confirm-alpha")
                 @test isfile(joinpath(run_dir, "search.complete"))
-                @test occursin("--workers 0", read(log, String))
-                @test occursin("--nsimulations 2", read(log, String))
-                @test occursin("--seed 123", read(log, String))
+                @test occursin("--workers 0", Base.read(log, String))
+                @test occursin("--nsimulations 2", Base.read(log, String))
+                @test occursin("--seed 123", Base.read(log, String))
                 @test !invoke("search", run_dir, "--confirm-alpha")
                 @test !invoke("experiments", run_dir, "no-confirmation")
                 @test invoke("experiments", run_dir, "--confirm-parameters")
@@ -61,7 +61,7 @@ esac
                 withenv("STUB_FAIL" => "covariates_link") do
                     @test !invoke("experiments", failed, "--confirm-parameters")
                 end
-                @test occursin("FAILED experiments/covariates_link", read(joinpath(failed, "status.log"), String))
+                @test occursin("FAILED experiments/covariates_link", Base.read(joinpath(failed, "status.log"), String))
                 @test !ispath(joinpath(failed, "experiments", "covariates_shift"))
                 @test !isfile(joinpath(failed, "experiments.complete"))
                 @test !invoke("experiments", failed, "--confirm-parameters")
