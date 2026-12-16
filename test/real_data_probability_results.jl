@@ -1,6 +1,24 @@
 using Test
+using OptimalTransportDataIntegration: prediction_stats
 
 include(joinpath(@__DIR__, "..", "examples", "real_data_probability_results.jl"))
+
+@testset "Prediction statistics" begin
+    stats = prediction_stats([2, 1, 2, 2], [1, 2, 1, 2], [0.6, 0.47, 0.9, 0.82])
+    @test names(stats) == ["Y", "pred", "mean_prob", "std_prob"]
+    group = only(eachrow(stats[(stats.Y .== 2) .& (stats.pred .== 1), :]))
+    @test group.mean_prob == 0.75
+    @test group.std_prob == 0.21
+    single = only(eachrow(stats[(stats.Y .== 1) .& (stats.pred .== 2), :]))
+    @test single.mean_prob == 0.47
+    @test isnan(single.std_prob)
+    @test nrow(stats) == 3
+    empty_stats = prediction_stats(Int[], Int[], Float64[])
+    @test names(empty_stats) == names(stats)
+    @test nrow(empty_stats) == 0
+    @test_throws DimensionMismatch prediction_stats([1], Int[], [0.5])
+    @test_throws DimensionMismatch prediction_stats([1], [1], Float64[])
+end
 
 @testset "Real-data probability results" begin
     za = [0.2 0.3 0.5; 0.6 0.1 0.3]

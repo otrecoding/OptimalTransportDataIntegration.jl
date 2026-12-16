@@ -262,6 +262,11 @@ Pages=["otrecod.jl"]
 ## Helper functions
 
 ```@docs
+prediction_stats
+Gower
+```
+
+```@docs
 accuracy
 ```
 

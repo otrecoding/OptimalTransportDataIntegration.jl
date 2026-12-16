@@ -6,7 +6,9 @@ using Flux
 
 Return the Gower distance matrix between rows of `A` and `B`, using the package
 `Gower` metric and ranges computed on their pooled rows. The result has size
-`(nrow(A), nrow(B))` and lies in `[0, 1]`.
+`(nrow(A), nrow(B))` and lies in `[0, 1]`. Each pair is averaged over features
+present in both rows, excluding continuous features with zero or unavailable
+range. Pairs with no comparable features have distance `0.0`.
 """
 function prepare_gower_distance(
         A::DataFrame,

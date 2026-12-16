@@ -1,5 +1,35 @@
 using StatsBase
 
+@testset "Gower comparable features" begin
+    ot = OptimalTransportDataIntegration
+    A = DataFrame(
+        x = [0.0, missing, 0.0, missing],
+        constant = fill(5.0, 4),
+        unavailable = fill(missing, 4),
+        category = ["a", "a", missing, missing],
+    )
+    B = DataFrame(
+        x = [5.0, 10.0, missing, missing, 5.0],
+        constant = fill(5.0, 5),
+        unavailable = fill(missing, 5),
+        category = ["b", missing, "b", missing, "a"],
+    )
+    continuous = [:x, :constant, :unavailable]
+    categorical = [:category]
+    metric = ot.Gower(continuous, categorical, vcat(A, B))
+    D = ot.pairwise_gower(metric, A, B)
+    @test D[1, 1] == 0.75
+    @test D[1, 5] == 0.25
+    @test D[1, 2] == 1.0
+    @test D[2, 1] == 1.0
+    @test D[1, 3] == 1.0
+    @test D[2, 2] == 0.0
+    @test D[3, 3] == 0.0
+    @test D[4, 4] == 0.0
+    @test ot.pairwise_gower(metric, B, A) == permutedims(D)
+    @test ot.prepare_gower_distance(A, B; continuous, categorical) == D
+end
+
 @testset "Precomputed real-data optimizer inputs" begin
     ot = OptimalTransportDataIntegration
     A = DataFrame(

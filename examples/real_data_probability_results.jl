@@ -1,4 +1,5 @@
 using DataFrames
+using OptimalTransportDataIntegration: prediction_stats
 using Statistics: mean, std, var
 
 """
@@ -53,16 +54,8 @@ function real_data_probability_results(za::AbstractMatrix, yb::AbstractMatrix, y
     )
     za_labels = [argmax(row) for row in eachrow(za)]
     yb_labels = [argmax(row) for row in eachrow(yb)]
-    function grouped_summary(observed, labels, probabilities)
-        df = DataFrame(Y = observed, pred = labels, prob = [maximum(row) for row in eachrow(probabilities)])
-        return combine(
-            groupby(df, [:Y, :pred]),
-            :prob => (x -> round(mean(x), digits = 2)) => :mean_prob,
-            :prob => (x -> round(std(x), digits = 2)) => :std_prob
-        )
-    end
-    za_grouped_summary = grouped_summary(ya, za_labels, za)
-    yb_grouped_summary = grouped_summary(zb, yb_labels, yb)
+    za_grouped_summary = prediction_stats(ya, za_labels, [maximum(row) for row in eachrow(za)])
+    yb_grouped_summary = prediction_stats(zb, yb_labels, [maximum(row) for row in eachrow(yb)])
     za_pred = hard_labels ? za_labels : za
     yb_pred = hard_labels ? yb_labels : yb
     return (; za_pred, yb_pred, za_summary, yb_summary, za_grouped_summary, yb_grouped_summary)
