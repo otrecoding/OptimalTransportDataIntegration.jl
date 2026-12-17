@@ -7,6 +7,7 @@ function covariates_shift_assumption_continuous(nsimulations::Int)
     outfile = "covariates_shift_assumption_continuous.csv"
     header = ["id", "mB", "estyb", "estza", "est", "method", "scenario"]
     shift = ([0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1])
+    progress = ExperimentProgress("Continuous covariate-shift simulations", 2 * length(shift) * nsimulations)
 
     return open(outfile, "w") do io
 
@@ -48,6 +49,7 @@ function covariates_shift_assumption_continuous(nsimulations::Int)
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(mB) estyb estza est "sl" scenario])
 
+                    advance!(progress)
                 end
 
             end
@@ -68,6 +70,7 @@ function covariates_shift_assumption_discrete(nsimulations::Int)
     push!(pB, [[0.8, 0.2], [1 / 3, 1 / 3, 1 / 3], [0.25, 0.25, 0.25, 0.25]])
     push!(pB, [[0.8, 0.2], [0.6, 0.2, 0.2], [0.25, 0.25, 0.25, 0.25]])
     push!(pB, [[0.8, 0.2], [0.6, 0.2, 0.2], [0.6, 0.2, 0.1, 0.1]])
+    progress = ExperimentProgress("Discrete covariate-shift simulations", 2 * length(pB) * nsimulations)
 
     return open(outfile, "w") do io
 
@@ -109,6 +112,7 @@ function covariates_shift_assumption_discrete(nsimulations::Int)
                     estyb, estza, est = accuracy(result)
                     writedlm(io, [i repr(shift) estyb estza est "sl" scenario])
 
+                    advance!(progress)
                 end
 
             end
@@ -119,6 +123,8 @@ function covariates_shift_assumption_discrete(nsimulations::Int)
 
 end
 
-nsimulations = 100
-# @time covariates_shift_assumption_continuous(nsimulations)
-@time covariates_shift_assumption_discrete(nsimulations)
+if abspath(PROGRAM_FILE) == @__FILE__
+    nsimulations = 100
+    # @time covariates_shift_assumption_continuous(nsimulations)
+    @time covariates_shift_assumption_discrete(nsimulations)
+end

@@ -5,6 +5,7 @@ include(joinpath(@__DIR__, "alpha_weights.jl"))
 # +
 function sample_size_effect_continuous(all_params, nsimulations)
 
+    progress = ExperimentProgress("Continuous sample-size simulations", 2 * length(all_params) * nsimulations)
     outfile = "sample_size_effect_continuous.csv"
     header = ["id", "nA", "nB", "estyb", "estza", "est", "method", "scenario"]
 
@@ -50,6 +51,7 @@ function sample_size_effect_continuous(all_params, nsimulations)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "sl"  scenario])
 
+                advance!(progress)
 
             end
 
@@ -61,6 +63,7 @@ end
 
 function sample_size_effect_discrete(all_params, nsimulations)
 
+    progress = ExperimentProgress("Discrete sample-size simulations", 2 * length(all_params) * nsimulations)
     outfile = "sample_size_effect_discrete.csv"
     header = ["id", "nA", "nB", "estyb", "estza", "est", "method", "scenario"]
 
@@ -105,6 +108,7 @@ function sample_size_effect_discrete(all_params, nsimulations)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "sl"  scenario])
 
+                advance!(progress)
 
             end
 

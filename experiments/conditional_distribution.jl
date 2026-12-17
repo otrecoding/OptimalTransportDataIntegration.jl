@@ -4,6 +4,7 @@ include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function conditional_distribution_continuous(nsimulations::Int, epsilons)
 
+    progress = ExperimentProgress("Continuous conditional-distribution simulations", length(epsilons) * nsimulations)
     outfile = "conditional_distribution_continuous.csv"
     header = ["id", "epsilon", "estyb", "estza", "est", "method", "scenario"]
 
@@ -52,6 +53,7 @@ function conditional_distribution_continuous(nsimulations::Int, epsilons)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i eps estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end
@@ -62,6 +64,7 @@ end
 
 function conditional_distribution_discrete(nsimulations::Int, epsilons)
 
+    progress = ExperimentProgress("Discrete conditional-distribution simulations", length(epsilons) * nsimulations)
     outfile = "conditional_distribution_discrete.csv"
     header = ["id", "epsilon", "estyb", "estza", "est", "method", "scenario"]
 
@@ -110,6 +113,7 @@ function conditional_distribution_discrete(nsimulations::Int, epsilons)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i eps estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end
@@ -118,8 +122,10 @@ function conditional_distribution_discrete(nsimulations::Int, epsilons)
 
 end
 
-nsimulations = 100
-epsilons = (0.0, 1.0, 2.0, 3.0, 5.0)
+if abspath(PROGRAM_FILE) == @__FILE__
+    nsimulations = 100
+    epsilons = (0.0, 1.0, 2.0, 3.0, 5.0)
 
-# @time conditional_distribution_continuous(nsimulations, epsilons)
-@time conditional_distribution_discrete(nsimulations, epsilons)
+    # @time conditional_distribution_continuous(nsimulations, epsilons)
+    @time conditional_distribution_discrete(nsimulations, epsilons)
+end

@@ -5,8 +5,15 @@ using Printf
 using Random
 using Statistics
 
-const TUNING_ALPHA1_GRID = collect(0.0:0.1:4.0)
-const TUNING_ALPHA2_GRID = [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
+if !isdefined(@__MODULE__, :ExperimentProgress)
+    include(joinpath(@__DIR__, "progress.jl"))
+end
+if !isdefined(@__MODULE__, :experiment_default_workers)
+    include(joinpath(@__DIR__, "parallel_config.jl"))
+end
+
+const TUNING_ALPHA1_GRID = collect(0.0:0.5:4.0)
+const TUNING_ALPHA2_GRID = collect(0.0:0.5:4.0)
 
 function tune_alpha_weights(;
         params = DataParameters(),
@@ -14,7 +21,7 @@ function tune_alpha_weights(;
         validation_seed = 20261123,
         alpha1_grid = TUNING_ALPHA1_GRID,
         alpha2_grid = TUNING_ALPHA2_GRID,
-        deltas = [0.0, 0.25],
+        deltas = [0.0],
         initial_alpha2 = 0.0,
         workers = 0,
         iterations = 10,
@@ -22,6 +29,9 @@ function tune_alpha_weights(;
         batchsize = 64,
         hidden_layer_size = 10,
         learning_rate = 0.01,
+        on_candidate = nothing,
+        progress_io = stderr,
+        progress_label = "Alpha tuning candidates",
     )
     nsimulations > 0 || throw(ArgumentError("nsimulations must be positive"))
     iterations >= 2 || throw(ArgumentError("iterations must be at least 2 for weights to affect predictions"))
@@ -41,6 +51,12 @@ function tune_alpha_weights(;
         accuracy_yb = Float64[], accuracy_za = Float64[], accuracy = Float64[]
     )
 
+    candidate_jobs = [
+        (scenario, delta, alpha1, alpha2)
+            for scenario in 1:2, delta in deltas, alpha1 in alpha1_grid, alpha2 in alpha2_grid
+    ]
+    progress = ExperimentProgress(progress_label, length(candidate_jobs); io = progress_io)
+
     validation_data = Dict{Tuple{Int, Float64}, Vector{DataFrame}}()
     training_seeds = Dict{Tuple{Int, Float64}, Vector{UInt64}}()
     for scenario in 1:2, delta in deltas
@@ -54,10 +70,6 @@ function tune_alpha_weights(;
             rand(MersenneTwister(validation_seed + scenario - 1), UInt64, nsimulations)
     end
 
-    candidate_jobs = [
-        (scenario, delta, alpha1, alpha2)
-        for scenario in 1:2, delta in deltas, alpha1 in alpha1_grid, alpha2 in alpha2_grid
-    ]
     score_candidate = job -> begin
         scenario, delta, alpha1, alpha2 = job
         method = JointOTBetweenBasesWithPredictors(;
@@ -81,11 +93,18 @@ function tune_alpha_weights(;
         )
     end
 
-    candidate_scores = if workers == 0
-        map(score_candidate, candidate_jobs)
+    if workers == 0
+        for job in candidate_jobs
+            result = score_candidate(job)
+            push!(scores, result)
+            on_candidate === nothing || on_candidate(result)
+            advance!(progress)
+        end
     else
         project_file = joinpath(dirname(@__DIR__), "Project.toml")
-        added_workers = addprocs(workers; exeflags = "--project=$(dirname(project_file))")
+        worker_threads = experiment_worker_threads()
+        worker_exeflags = `--project=$(dirname(project_file)) --threads=$worker_threads`
+        added_workers = addprocs(workers; exeflags = worker_exeflags, env = experiment_worker_environment())
         try
             for worker in added_workers
                 remotecall_fetch(
@@ -96,12 +115,18 @@ function tune_alpha_weights(;
                 worker_project == project_file ||
                     error("Worker $worker loaded unexpected project: $worker_project")
             end
-            pmap(score_candidate, WorkerPool(added_workers), candidate_jobs)
+            pool = WorkerPool(added_workers)
+            for batch in Iterators.partition(candidate_jobs, workers)
+                for result in pmap(score_candidate, pool, batch)
+                    push!(scores, result)
+                    on_candidate === nothing || on_candidate(result)
+                    advance!(progress)
+                end
+            end
         finally
             rmprocs(added_workers)
         end
     end
-    append!(scores, candidate_scores)
     return scores
 end
 
@@ -120,19 +145,30 @@ function print_validation_scores(scores, validation_seed; initial_alpha2 = 0.0, 
         println(io, "\nScenario $scenario, delta=$delta")
         println(io, "alpha1\talpha2\taccuracy_yb\taccuracy_za\toverall_accuracy")
         for row in eachrow(rows)
-            @printf(io, "%.3g\t%.3g\t%.6f\t%.6f\t%.6f\n",
-                row.alpha1, row.alpha2, row.accuracy_yb, row.accuracy_za, row.accuracy)
+            @printf(
+                io, "%.3g\t%.3g\t%.6f\t%.6f\t%.6f\n",
+                row.alpha1, row.alpha2, row.accuracy_yb, row.accuracy_za, row.accuracy
+            )
         end
-        @printf(io, "Stage 1 (maximize YB accuracy; fixed alpha2=%.3g): alpha1=%.3g, YB=%.6f\n",
-            initial_alpha2, first_best.alpha1, first_best.accuracy_yb)
-        @printf(io, "Stage 2 (maximize ZA accuracy; fixed alpha1=%.3g): alpha2=%.3g, ZA=%.6f\n",
-            first_best.alpha1, second_best.alpha2, second_best.accuracy_za)
-        @printf(io, "Sequential selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
+        @printf(
+            io, "Stage 1 (maximize YB accuracy; fixed alpha2=%.3g): alpha1=%.3g, YB=%.6f\n",
+            initial_alpha2, first_best.alpha1, first_best.accuracy_yb
+        )
+        @printf(
+            io, "Stage 2 (maximize ZA accuracy; fixed alpha1=%.3g): alpha2=%.3g, ZA=%.6f\n",
+            first_best.alpha1, second_best.alpha2, second_best.accuracy_za
+        )
+        @printf(
+            io, "Sequential selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
             second_best.alpha1, second_best.alpha2,
-            second_best.accuracy_yb, second_best.accuracy_za, second_best.accuracy)
-        @printf(io, "Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
-            best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy)
+            second_best.accuracy_yb, second_best.accuracy_za, second_best.accuracy
+        )
+        @printf(
+            io, "Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)\n",
+            best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy
+        )
     end
+    return
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
@@ -141,7 +177,7 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     validation_seed = 20261123
     sample_size = 1000
     initial_alpha2 = 0.0
-    workers = min(4, max(1, Sys.CPU_THREADS - 1))
+    workers = experiment_default_workers()
     if length(ARGS) >= 1
         nsimulations = parse(Int, ARGS[1])
     end
@@ -159,7 +195,9 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     end
     sample_size >= 2 || throw(ArgumentError("sample_size must be at least 2"))
     params = DataParameters(nA = sample_size, nB = sample_size)
-    scores = tune_alpha_weights(; params = params, nsimulations = nsimulations,
-        validation_seed = validation_seed, initial_alpha2 = initial_alpha2, workers = workers)
+    scores = tune_alpha_weights(;
+        params = params, nsimulations = nsimulations,
+        validation_seed = validation_seed, initial_alpha2 = initial_alpha2, workers = workers
+    )
     print_validation_scores(scores, validation_seed; initial_alpha2 = initial_alpha2)
 end

@@ -54,7 +54,9 @@ transport plans per outcome.
    e. Update cost matrices with prediction error feedback:
       - C1 ← C0 + loss_y
       - C2 ← C0 + loss_z'
-   f. Check convergence: transport plan stability or cost stability
+   f. Check convergence: plan stability `‖G1 - G1_old‖` or stability of the
+      linear transport cost `⟨G1, C1⟩ + ⟨G2, C2⟩`, evaluated with the plans
+      solved in this iteration and the costs updated after training in step e
 3. Return argmax of final network predictions
 
 # Key Innovations of JDOT
@@ -220,7 +222,11 @@ function joint_ot_between_bases_jdot(
         loss_y .= alpha1 .* loss_crossentropy(YA, YBpred)
         loss_z .= alpha2 .* loss_crossentropy(ZB, ZApred)
 
-        cost = sum(G1 .* loss_y) + sum(G2 .* loss_z')
+        # Linear transport cost with the costs refreshed after training; it excludes
+        # the entropic and KL marginal terms of the regularized objective.
+        C1 .= C0 ./ maximum(C0) .+ loss_y
+        C2 .= C0 ./ maximum(C0) .+ loss_z'
+        cost = sum(G1 .* C1) + sum(G2 .* C2)
 
         @info "Delta: $(delta) \t  Loss: $(cost) "
 
@@ -228,9 +234,6 @@ function joint_ot_between_bases_jdot(
             @info "converged at iter $iter "
             break
         end
-
-        C1 .= C0 ./ maximum(C0) .+ loss_y
-        C2 .= C0 ./ maximum(C0) .+ loss_z'
 
     end
 

@@ -24,6 +24,8 @@ This block coordinate descent (BCD) algorithm jointly optimizes coupling and pre
 - `Ylevels::AbstractRange`: Categorical levels for outcome Y; default: 1:4
 - `Zlevels::AbstractRange`: Categorical levels for outcome Z; default: 1:3
 - `alpha1`, `alpha2`: Nonnegative weights for the Y and Z cross-entropy terms
+- `return_probabilities::Bool`: Also return subject-by-class probabilities in
+  a named tuple; defaults to `false`.
 
 # Returns
 - `Tuple{Vector{Int}, Vector{Int}}`: Predicted outcomes (YB, ZA)
@@ -43,7 +45,8 @@ This block coordinate descent (BCD) algorithm jointly optimizes coupling and pre
 
 # Details
 - **Transport plan**: Couples samples across bases; G[i,j] represents mass transported from A[i] to B[j]
-- **Predictors**: Neural networks output softmax probabilities for the opposite outcome
+- **Predictors**: Neural networks output logits; training uses logit cross-entropy
+  and transport costs use log-softmax. Returned probabilities use softmax.
 - **Cost update**: Cross-entropy loss between outcomes and network predictions guides next OT iteration
 - **Unbalanced OT**: Uses KL divergence for regularization when reg > 0
 
@@ -72,6 +75,7 @@ function joint_ot_between_bases_with_predictors(
         alpha1 = nothing,
         alpha2 = nothing,
         C0 = nothing,
+        return_probabilities::Bool = false,
     )
 
     alpha1 = something(alpha1, 1 / length(Ylevels))
@@ -122,8 +126,8 @@ function joint_ot_between_bases_with_predictors(
     dimYA = size(YA, 1)
     dimZB = size(ZB, 1)
 
-    modelXYA = Chain(Dense(dimXYA, hidden_layer_size), Dense(hidden_layer_size, dimZB), Flux.softmax)
-    modelXZB = Chain(Dense(dimXZB, hidden_layer_size), Dense(hidden_layer_size, dimYA), Flux.softmax)
+    modelXYA = Chain(Dense(dimXYA, hidden_layer_size), Dense(hidden_layer_size, dimZB))
+    modelXZB = Chain(Dense(dimXZB, hidden_layer_size), Dense(hidden_layer_size, dimYA))
 
     function train!(model, x, y)
 
@@ -134,7 +138,7 @@ function joint_ot_between_bases_with_predictors(
             for (x, y) in loader
                 grads = Flux.gradient(model) do m
                     y_hat = m(x)
-                    Flux.crossentropy(y_hat, y)
+                    Flux.logitcrossentropy(y_hat, y)
                 end
                 Flux.update!(optim, model, grads[1])
             end
@@ -146,14 +150,10 @@ function joint_ot_between_bases_with_predictors(
     function loss_crossentropy(Y, F)
 
         res = zeros(Float32, size(Y, 2), size(F, 2))
-        logF = zeros(Float32, size(F))
-
-        for i in eachindex(F)
-            logF[i] = log(max(F[i], eps(eltype(F))))
-        end
+        logF = Flux.logsoftmax(F; dims = 1)
 
         for i in axes(Y, 1)
-            res .+= -Y[i, :] .* logF[i, :]'
+            res .+= -view(Y, i, :) .* view(logF, i, :)'
         end
 
         return res
@@ -209,6 +209,15 @@ function joint_ot_between_bases_with_predictors(
 
     end
 
-    return Flux.onecold(YBpred), Flux.onecold(ZApred)
+    yb, za = Flux.onecold(YBpred), Flux.onecold(ZApred)
+    if return_probabilities
+        return (
+            prediction_yb = yb,
+            prediction_za = za,
+            probabilities_yb = permutedims(Flux.softmax(YBpred; dims = 1)),
+            probabilities_za = permutedims(Flux.softmax(ZApred; dims = 1)),
+        )
+    end
+    return yb, za
 
 end

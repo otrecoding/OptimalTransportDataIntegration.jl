@@ -91,6 +91,9 @@ function ot_joint(
     modelB = Model(Clp.Optimizer)
     set_optimizer_attribute(modelA, "LogLevel", 0)
     set_optimizer_attribute(modelB, "LogLevel", 0)
+    # Conditional probabilities divide joint masses by potentially small marginals.
+    set_optimizer_attribute(modelA, "PrimalTolerance", 1.0e-12)
+    set_optimizer_attribute(modelB, "PrimalTolerance", 1.0e-12)
 
     # Compute data for aggregation of the individuals
     # println("... aggregating individuals")

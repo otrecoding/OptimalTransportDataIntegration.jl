@@ -4,6 +4,7 @@ include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function sample_ratio_effect_continuous(nsimulations::Int, ratios)
 
+    progress = ExperimentProgress("Continuous sample-ratio simulations", 2 * length(ratios) * nsimulations)
     outfile = "sample_ratio_effect_continuous.csv"
     header = ["id", "nA", "nB", "estyb", "estza", "est", "method", "scenario"]
 
@@ -51,6 +52,7 @@ function sample_ratio_effect_continuous(nsimulations::Int, ratios)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end
@@ -61,6 +63,7 @@ end
 
 function sample_ratio_effect_discrete(nsimulations::Int, ratios)
 
+    progress = ExperimentProgress("Discrete sample-ratio simulations", 2 * length(ratios) * nsimulations)
     outfile = "sample_ratio_effect_discrete.csv"
     header = ["id", "nA", "nB", "estyb", "estza", "est", "method", "scenario"]
 
@@ -108,6 +111,7 @@ function sample_ratio_effect_discrete(nsimulations::Int, ratios)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i params.nA params.nB estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end

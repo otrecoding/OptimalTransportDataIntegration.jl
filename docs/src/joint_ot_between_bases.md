@@ -65,31 +65,32 @@ The continuous predictor variants `JointOTBetweenBasesWithPredictors` and
 defaults are the inverse numbers of outcome categories. `JointOTBetweenBasesJDOT`
 also accepts explicit weights and uses the same inverse-category defaults,
 while maintaining separate Y and Z transport cost matrices.
-`JointOTBetweenBasesWithPredictors` outputs softmax probabilities and uses
-probability-based cross-entropy for both training and transport-cost updates.
-`JointOTBetweenBasesWithoutOutcomes` and `JointOTBetweenBasesJDOT` train on
-logits with logit cross-entropy. The former converts logits to softmax
-probabilities for its transport cost; JDOT computes its transport cost from
-log-softmax logits for numerical stability. The DA-with-predictors variant has
-no iterative transport-loss update; it trains its predictors against the
-transported outcome distributions using logit cross-entropy.
+`JointOTBetweenBasesWithPredictors`, `JointOTBetweenBasesWithoutOutcomes`,
+both predictor-based DA variants and `JointOTBetweenBasesJDOT` train on logits
+with logit cross-entropy. The iterative variants compute transport costs from
+log-softmax logits; DA-with-predictors has no iterative transport-loss update.
+The precomputed predictor API applies softmax when probabilities are requested.
+Compared with clipping tiny probabilities, log-softmax preserves the loss and
+gradient for extreme logits and can therefore change fitted results.
+The discrete and discrete-ordered methods match category labels directly,
+and the DA-outcomes method transports outcomes without a classifier; using a
+Flux predictor in these methods would change their mathematical formulation.
 
 These objectives are not interchangeable. The discrete variants compare hard
 one-hot category predictions and square their weighted losses; the predictor
-variant computes weighted probability cross-entropies and then squares them;
+variant computes weighted logit cross-entropies and then squares them;
 the without-outcomes and JDOT variants add weighted cross-entropies, with JDOT
 maintaining separate outcome-specific transport costs. Thus the same numeric
 weight need not have the same effect across methods. In particular, weights
 selected for `JointOTBetweenBasesWithPredictors` are not automatically optimal
 or directly comparable for a discrete method.
 
-The experiment scripts read optional scenario-specific pairs from
-`experiments/alpha_weights.jl`. Both entries are `nothing` until selected
-values are available, preserving each method's defaults. When values are
-filled in, the shared numeric pair is used across applicable between-base
-methods for that scenario as a transfer experiment, not as evidence that their
-loss objectives are equivalent. The alpha-tuning scripts remain separate from
-this configuration.
+The experiment scripts read scenario-specific pairs from
+`experiments/alpha_weights.jl`. Its current values are `alpha1=2, alpha2=1e-7`
+for scenario 1 and `alpha1=4, alpha2=1e-5` for scenario 2. The shared numeric
+pair is used across applicable between-base methods as a transfer experiment,
+not as evidence that their loss objectives are equivalent. The alpha-tuning
+scripts remain separate from this configuration.
 
 ---
 

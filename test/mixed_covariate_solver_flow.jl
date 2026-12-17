@@ -1,4 +1,4 @@
-# This manual integration check needs the example-only MultivariateStats dependency.
+# This synthetic mixed-covariate check needs MultivariateStats.
 using CategoricalArrays
 using DataFrames
 using Distances
@@ -11,9 +11,7 @@ using Statistics
 using StatsBase
 using Test
 
-include(joinpath(@__DIR__, "..", "examples", "discretize.jl"))
-
-@testset "Notebook-style synthetic real-data flow" begin
+@testset "Synthetic mixed-covariate solver flow" begin
     ot = OptimalTransportDataIntegration
     n = 24
     observations = 2n
@@ -65,7 +63,15 @@ include(joinpath(@__DIR__, "..", "examples", "discretize.jl"))
     XB_famd = Float32.(permutedims(coordinates[(n + 1):end, :]))
     D_famd = pairwise(Euclidean(), XA_famd, XB_famd; dims = 2)
 
-    X_support, _ = discretize(data)
+    columns = Vector{Int}[]
+    for column in continuous
+        bins = vcat(-Inf, quantile(data[!, column], [0.25, 0.5, 0.75]), Inf)
+        push!(columns, searchsortedlast.(Ref(bins), vcat(base_a[!, column], base_b[!, column])))
+    end
+    for column in categorical_columns
+        push!(columns, Int.(vcat(base_a[!, column], base_b[!, column])))
+    end
+    X_support = stack(columns)
     within = ot.optimize_within_precomputed(
         Matrix{Int}(permutedims(X_support[1:n, :])),
         Matrix{Int}(permutedims(X_support[(n + 1):end, :])),
@@ -109,12 +115,6 @@ include(joinpath(@__DIR__, "..", "examples", "discretize.jl"))
     tab_within_Y = FreqTables.freqtable(base_b.Z, within.prediction_yb)
     @test sum(round.(tab_within_Z ./ sum(tab_within_Z) .* 100; digits = 2)) ≈ 100
     @test sum(tab_within_Y) == n
-
-    z_to_y = [1, 2, 3, 4, 4, 4]
-    coarse_accuracy_za = mean(z_to_y[within.prediction_za] .== base_a.Y)
-    coarse_accuracy_yb = mean(within.prediction_yb .== z_to_y[base_b.Z])
-    @test 0 <= coarse_accuracy_za <= 1
-    @test 0 <= coarse_accuracy_yb <= 1
 
     max_probability = vec(maximum(within.probabilities_za; dims = 2))
     confidence = DataFrame(

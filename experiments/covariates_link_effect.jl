@@ -4,6 +4,7 @@ include(joinpath(@__DIR__, "alpha_weights.jl"))
 
 function covariates_link_effect_continuous(nsimulations::Int, r2values)
 
+    progress = ExperimentProgress("Continuous covariate-link simulations", 2 * length(r2values) * nsimulations)
     outfile = "covariates_link_effect_continuous.csv"
     header = ["id", "r2", "estyb", "estza", "est", "method", "scenario"]
 
@@ -50,6 +51,7 @@ function covariates_link_effect_continuous(nsimulations::Int, r2values)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i r2 estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end
@@ -60,6 +62,7 @@ end
 
 function covariates_link_effect_discrete(nsimulations::Int, r2values)
 
+    progress = ExperimentProgress("Discrete covariate-link simulations", 2 * length(r2values) * nsimulations)
     outfile = "covariates_link_effect_discrete.csv"
     header = ["id", "r2", "estyb", "estza", "est", "method", "scenario"]
 
@@ -106,6 +109,7 @@ function covariates_link_effect_discrete(nsimulations::Int, r2values)
                 estyb, estza, est = accuracy(result)
                 writedlm(io, [i r2 estyb estza est "sl" scenario])
 
+                advance!(progress)
             end
 
         end

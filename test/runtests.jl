@@ -8,46 +8,35 @@ using OptimalTransportDataIntegration
 using Random
 using Test
 
+include("real_data_probability_results.jl")
+
 include("precomputed_real_data.jl")
 
-include(joinpath(@__DIR__, "..", "experiments", "best_parameters.jl"))
+include("best_parameters_search.jl")
 
-@testset "Best-parameter cross-entropy weights" begin
-    @test sort(collect(keys(ALPHA_WEIGHTS_BY_SCENARIO))) == [1, 2]
-    @test all(weights -> weights.alpha1 === nothing && weights.alpha2 === nothing,
-        values(ALPHA_WEIGHTS_BY_SCENARIO))
-    @test parse_best_parameters_args(String[]) == (alpha1 = nothing, alpha2 = nothing)
-    @test parse_best_parameters_args(["--alpha1", "0.25", "--alpha2", "0.01"]) ==
-        (alpha1 = 0.25, alpha2 = 0.01)
-    @test parse_best_parameters_args(["--alpha2", "0.01"]).alpha1 === nothing
-    @test_throws ArgumentError parse_best_parameters_args(["--alpha1", "-0.1"])
-    @test_throws ArgumentError parse_best_parameters_args(["--alpha2", "Inf"])
-    @test_throws ArgumentError parse_best_parameters_args(["--alpha1"])
-    @test_throws ArgumentError best_parameters_continuous(1, 0; alpha1 = -0.1)
-    @test_throws ArgumentError best_parameters_discrete(1, 0; alpha2 = -0.1)
+include("run_all_experiments.jl")
 
-    default_method = JointOTBetweenBasesWithPredictors()
-    default_discrete_method = JointOTBetweenBases()
-    weighted_method = JointOTBetweenBasesWithPredictors(
-        reg = 0.1, reg_m1 = 0.25, reg_m2 = 0.25, alpha1 = 0.25, alpha2 = 0.01
-    )
-    weighted_discrete_method = JointOTBetweenBases(
-        reg = 0.1, reg_m1 = 0.25, reg_m2 = 0.25, alpha1 = 0.25, alpha2 = 0.01
-    )
-    @test default_method.alpha1 === nothing && default_method.alpha2 === nothing
-    @test default_discrete_method.alpha1 === nothing && default_discrete_method.alpha2 === nothing
-    @test (weighted_method.alpha1, weighted_method.alpha2) == (0.25, 0.01)
-    @test (weighted_discrete_method.alpha1, weighted_discrete_method.alpha2) == (0.25, 0.01)
-    @test (weighted_method.reg, weighted_method.reg_m1, weighted_method.reg_m2) == (0.1, 0.25, 0.25)
-    @test (weighted_discrete_method.reg, weighted_discrete_method.reg_m1, weighted_discrete_method.reg_m2) ==
-        (0.1, 0.25, 0.25)
+include("softmax_predictors.jl")
+
+include("revised_real_data.jl")
+
+include("real_data_example.jl")
+
+module RealDataGowerSearchTests
+    include("real_data_gower_search.jl")
+end
+
+module MixedCovariateSolverFlowTests
+    include("mixed_covariate_solver_flow.jl")
 end
 
 @testset "Within-base zero cases" begin
     ot = OptimalTransportDataIntegration
     base = [1, 1, 2, 2]
-    inst = Instance(base, reshape([1, 2, 1, 2], :, 1),
-        [1, 1, 1, 1], 1:4, [1, 1, 1, 1], 1:3, Euclidean())
+    inst = Instance(
+        base, reshape([1, 2, 1, 2], :, 1),
+        [1, 1, 1, 1], 1:4, [1, 1, 1, 1], 1:3, Euclidean()
+    )
     costs = ot.average_distance_to_closest(inst, 1.0)
     @test costs[1, 1] ≈ 0.5
     @test all(iszero, costs[2:end, :])
@@ -87,8 +76,10 @@ end
     _, yb = ot.ot_joint(missing_in_A, 0.5, 1.0, 1.0)
     @test 0.0 < sum(yb[3, :, 1]) < 0.99
 
-    disjoint = Instance(base, reshape([1, 1, 2, 2], :, 1),
-        [1, 1, 1, 1], 1:4, [1, 1, 1, 1], 1:3, Euclidean())
+    disjoint = Instance(
+        base, reshape([1, 1, 2, 2], :, 1),
+        [1, 1, 1, 1], 1:4, [1, 1, 1, 1], 1:3, Euclidean()
+    )
     za, yb = ot.ot_joint(disjoint, 0.0, 0.0, 1.0)
     @test za[1, 1, :] ≈ [1.0, 0.0, 0.0]
     @test yb[2, :, 1] ≈ [1.0, 0.0, 0.0, 0.0]
@@ -143,10 +134,12 @@ end
     Random.seed!(90210)
     default_jdot = otrecod(data, jdot)
     Random.seed!(90210)
-    explicit_default_jdot = otrecod(data, JointOTBetweenBasesJDOT(
-        reg = 0.0, iterations = 2, epochs = 1, batchsize = 4,
-        alpha1 = 1 / 4, alpha2 = 1 / 3,
-    ))
+    explicit_default_jdot = otrecod(
+        data, JointOTBetweenBasesJDOT(
+            reg = 0.0, iterations = 2, epochs = 1, batchsize = 4,
+            alpha1 = 1 / 4, alpha2 = 1 / 3,
+        )
+    )
     @test default_jdot.yb_pred == explicit_default_jdot.yb_pred
     @test default_jdot.za_pred == explicit_default_jdot.za_pred
 end
@@ -156,10 +149,10 @@ end
     ya = repeat(1:4, outer = 4)
     za = repeat(1:3, outer = cld(n, 3))[1:n]
     data_a = DataFrame(
-        database = ones(Int, n), X1 = collect(0.0:n-1), Y = ya, Z = za
+        database = ones(Int, n), X1 = collect(0.0:(n - 1)), Y = ya, Z = za
     )
     data_b = DataFrame(
-        database = fill(2, n), X1 = collect(0.0:n-1) .+ 0.07,
+        database = fill(2, n), X1 = collect(0.0:(n - 1)) .+ 0.07,
         Y = reverse(ya), Z = reverse(za)
     )
     data = vcat(data_a, data_b)
@@ -222,6 +215,7 @@ end
 
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_weights.jl"))
 include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
+include("experiment_progress.jl")
 
 @testset "Alpha weight validation search" begin
     params = DataParameters(nA = 40, nB = 40)
@@ -244,13 +238,25 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
     @test_throws ArgumentError tune_alpha_weights(; alpha1_grid = Float64[])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [-1.0])
     @test_throws ArgumentError tune_alpha_weights(; alpha2_grid = [0.01], initial_alpha2 = 0.0)
-    @test length(TUNING_ALPHA1_GRID) == 41
-    @test TUNING_ALPHA1_GRID ≈ [i / 10 for i in 0:40]
-    @test first(TUNING_ALPHA1_GRID) == 0.0 && last(TUNING_ALPHA1_GRID) == 4.0
-    @test TUNING_ALPHA2_GRID == [0.0, 1e-7, 3e-7, 1e-6, 3e-6, 1e-5, 3e-5, 1e-4, 1e-3, 1e-2]
+    @test TUNING_ALPHA1_GRID == collect(0.0:0.5:4.0)
+    @test TUNING_ALPHA2_GRID == collect(0.0:0.5:4.0)
+    full_grid = tune_alpha_weights(;
+        params, nsimulations = 1, validation_seed = 314159,
+        iterations = 2, epochs = 1, batchsize = 32,
+    )
+    @test nrow(full_grid) == 162
+    @test Set((r.scenario, r.delta, r.alpha1, r.alpha2) for r in eachrow(full_grid)) ==
+        Set((scenario, delta, alpha1, alpha2) for scenario in 1:2 for delta in (0.0,)
+            for alpha1 in 0.0:0.5:4.0 for alpha2 in 0.0:0.5:4.0)
+    recorded = NamedTuple[]
+    @test tune_alpha_weights(; options..., on_candidate = row -> push!(recorded, row)) == scores
+    @test DataFrame(recorded) == scores
     @test scores == tune_alpha_weights(; options..., workers = 0)
     parallel_scores = tune_alpha_weights(; options..., workers = 2)
     @test parallel_scores == scores
+    parallel_recorded = NamedTuple[]
+    @test tune_alpha_weights(; options..., workers = 2, on_candidate = row -> push!(parallel_recorded, row)) == scores
+    @test DataFrame(parallel_recorded) == scores
     @test nprocs() == 1
 
     for scenario in 1:2, delta in (0.0, 0.25)
@@ -267,11 +273,15 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
         training_seeds = rand(MersenneTwister(314159 + scenario - 1), UInt64, 1)
         Random.seed!(training_seeds[1])
         expected = accuracy(otrecod(data, method))
-        row = only(eachrow(scores[
-            (scores.scenario .== scenario) .& (scores.delta .== delta) .&
-                (scores.alpha1 .== 0.1) .&
-                (scores.alpha2 .== 0.00001), :
-        ]))
+        row = only(
+            eachrow(
+                scores[
+                    (scores.scenario .== scenario) .& (scores.delta .== delta) .&
+                        (scores.alpha1 .== 0.1) .&
+                        (scores.alpha2 .== 0.00001), :,
+                ]
+            )
+        )
         @test [row.accuracy_yb, row.accuracy_za, row.accuracy] ≈ collect(expected)
     end
 
@@ -286,8 +296,10 @@ include(joinpath(@__DIR__, "..", "experiments", "tune_alpha_axes.jl"))
         rows = scores[(scores.scenario .== scenario) .& (scores.delta .== delta), :]
         best = rows[argmax(rows.accuracy), :]
         @test occursin(
-            @sprintf("Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)",
-                best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy),
+            @sprintf(
+                "Overall selection: alpha1=%.3g alpha2=%.3g (YB=%.6f ZA=%.6f overall=%.6f)",
+                best.alpha1, best.alpha2, best.accuracy_yb, best.accuracy_za, best.accuracy
+            ),
             output,
         )
     end
@@ -338,6 +350,15 @@ end
 
 @testset "Alpha axis validation searches" begin
     params = DataParameters(nA = 40, nB = 40)
+    defaults = tune_alpha_axes(;
+        params, nsimulations = 1, validation_seed = 271828,
+        alpha1_grid = [0.0], alpha2_grid = [0.0],
+        iterations = 2, epochs = 1, batchsize = 32,
+    )
+    @test nrow(defaults.alpha2_for_za) == 2
+    @test nrow(defaults.alpha1_for_yb) == 2
+    @test all(iszero, defaults.alpha2_for_za.delta)
+    @test all(iszero, defaults.alpha1_for_yb.delta)
     options = (
         params = params, nsimulations = 1, validation_seed = 271828,
         alpha1_grid = [0.25, 0.5], alpha2_grid = [0.0, 0.00001],

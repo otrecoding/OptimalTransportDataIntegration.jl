@@ -56,6 +56,32 @@ jobs:
 
       - uses: julia-actions/julia-runtest@latest
 
+      - name: Validate documentation results archive
+        if: matrix.os == 'ubuntu-latest'
+        id: plot-inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --project=docs/plotting -e 'using Pkg; Pkg.instantiate()'
+          archive=docs/experiment-results.zip
+          if [[ -e "$archive" || -L "$archive" ]]; then
+            julia --project=docs/plotting docs/plotting/extract_results.jl \
+              "$archive" "$RUNNER_TEMP/experiment-results"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No docs/experiment-results.zip; building documentation without experiment plots."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Render experiment plots
+        if: matrix.os == 'ubuntu-latest' && steps.plot-inputs.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          julia --project=docs/plotting docs/plotting/render.jl \
+            "$RUNNER_TEMP/experiment-results" "$RUNNER_TEMP/experiment-plots"
+          echo "OTDI_PLOT_DIR=$RUNNER_TEMP/experiment-plots" >> "$GITHUB_ENV"
+
       - if: matrix.os == 'ubuntu-latest'
         uses: julia-actions/julia-docdeploy@latest
         env:

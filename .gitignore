@@ -30,3 +30,6 @@ Manifest.toml
 dataset.csv
 dataset.json
 /plots/.ipynb_checkpoints
+
+# Local recovery snapshot from the miniature-journey worktree
+/.copilot-preserved-miniature-journey/

@@ -6,6 +6,7 @@ include(joinpath(@__DIR__, "alpha_weights.jl"))
 function reference_methods_continuous(start, stop)
 
     params = DataParameters()
+    progress = ExperimentProgress("Reference-method simulations", 2 * length(start:stop))
 
     outfile = "reference_methods_continuous.csv"
     header = ["id", "est_yb", "est_za", "est", "method", "scenario"]
@@ -41,6 +42,7 @@ function reference_methods_continuous(start, stop)
                     writedlm(io, [i est_yb est_za est name scenario])
                 end
 
+                advance!(progress)
             end
 
 

@@ -1,11 +1,13 @@
 module OptimalTransportDataIntegration
 
 using CategoricalArrays
+using DataFrames: DataFrame, combine, groupby
 using Distances
 using Distributions
 using DocStringExtensions
 using Parameters
 using Printf
+using Statistics: mean, std
 
 include("data_parameters.jl")
 include("generate_discrete_data.jl")
@@ -43,6 +45,29 @@ struct JointOTResult
 end
 
 include("otrecod.jl")
+
+export prediction_stats
+
+"""
+    prediction_stats(y, pred, prob)
+
+Group subjects by observed label `y` and predicted label `pred`, returning a
+DataFrame with columns `Y`, `pred`, `mean_prob`, and `std_prob`. `prob` contains
+one predicted probability per subject, typically for the predicted class.
+Means and sample standard deviations are rounded to two decimal places;
+the standard deviation of a singleton group is `NaN`. Empty inputs return an
+empty table, and all three vectors must have equal lengths.
+"""
+function prediction_stats(y::AbstractVector, pred::AbstractVector, prob::AbstractVector)
+    length(y) == length(pred) == length(prob) ||
+        throw(DimensionMismatch("y, pred, and prob must have equal lengths"))
+    df = DataFrame(Y = y, pred = pred, prob = prob)
+    return combine(
+        groupby(df, [:Y, :pred]),
+        :prob => (x -> round(mean(x), digits = 2)) => :mean_prob,
+        :prob => (x -> round(std(x), digits = 2)) => :std_prob,
+    )
+end
 
 export accuracy
 

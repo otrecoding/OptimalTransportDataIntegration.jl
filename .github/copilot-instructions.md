@@ -78,16 +78,14 @@ The `reg`, `reg_m1`, `reg_m2` parameters in `JointOTBetweenBases` control soluti
 ### Running Tests
 
 ```bash
-julia --project test/runtests.jl
+julia --project -e 'using Pkg; Pkg.test()'
 ```
 Tests use synthetic data (discrete) and CSV files. Slow tests are marked with `@time` for profiling.
 
 ### Running Examples
 
-```bash
-julia --project examples/quickstart.jl
-```
-Examples iterate over method variants to compare accuracy. Data parameters (means, covariances, outcome probabilities) are tuned in each example.
+See `docs/src/index.md` for package usage and `docs/src/real_data_experiment.md`
+for the real-data workflow.
 
 ### Adding a New OT Method
 

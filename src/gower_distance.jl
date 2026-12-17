@@ -2,6 +2,13 @@ import Distances: PreMetric
 
 export Gower
 
+"""
+    Gower(continuous, categorical, df::DataFrame)
+
+Fit continuous ranges from `df`, ignoring missing values. Distances average over
+features present in both rows, excluding continuous features with zero or
+unavailable range; if none are comparable, the distance is `0.0`.
+"""
 struct Gower <: PreMetric
     continuous::Vector{Symbol}
     categorical::Vector{Symbol}
@@ -12,38 +19,34 @@ function Gower(continuous, categorical, df::DataFrame)
     ranges = Dict{Symbol, Float64}()
     for col in continuous
         coldata = skipmissing(df[!, col])
-        ranges[col] = maximum(coldata) - minimum(coldata)
+        ranges[col] = isempty(coldata) ? 0.0 : maximum(coldata) - minimum(coldata)
     end
     return Gower(continuous, categorical, ranges)
 end
 
 function Distances.evaluate(d::Gower, a::DataFrameRow, b::DataFrameRow)
     s = 0.0
-    p = length(d.continuous) + length(d.categorical)
+    p = 0
 
     # continues
     for col in d.continuous
         range = d.ranges[col]
 
-        if range == 0 || ismissing(a[col]) || ismissing(b[col])
-            contrib = 0.0
-        else
-            contrib = abs(a[col] - b[col]) / range
+        if range != 0 && !ismissing(a[col]) && !ismissing(b[col])
+            s += abs(a[col] - b[col]) / range
+            p += 1
         end
-
-        s += contrib
     end
 
     # catégories
     for col in d.categorical
-        if ismissing(a[col]) || ismissing(b[col])
-            s += 0.0
-        else
+        if !ismissing(a[col]) && !ismissing(b[col])
             s += (a[col] == b[col] ? 0.0 : 1.0)
+            p += 1
         end
     end
 
-    return s / p
+    return iszero(p) ? 0.0 : s / p
 end
 
 export pairwise_gower
