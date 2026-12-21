@@ -5,6 +5,11 @@ using Test
 
 include(joinpath(@__DIR__, "..", "experiments", "best_parameters.jl"))
 
+@testset "Continuous between-base experiment presets" begin
+    @test best_parameters(:between, :continuous, 1) == (0.001, 0.01)
+    @test best_parameters(:between, :continuous, 2) == (0.01, 0.75)
+end
+
 @testset "Best-parameter cross-entropy weights" begin
     @test sort(collect(keys(ALPHA_WEIGHTS_BY_SCENARIO))) == [1, 2]
     @test ALPHA_WEIGHTS_BY_SCENARIO[1] == (alpha1 = 2.5, alpha2 = 0.0)

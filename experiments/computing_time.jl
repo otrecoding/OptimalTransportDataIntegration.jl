@@ -54,7 +54,7 @@ function computing_time(nsimulations)
 
                 @timeit to "d-be" result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(; reg = 0.0, weights...))
 
-                reg, reg_m = best_parameters(:between, :continuous, scenario)
+                reg, reg_m = best_parameters(:between, :discrete, scenario)
                 @timeit to "d-be-r" result = otrecod(data, JointOTBetweenBasesDiscreteOrdered(; reg = reg, reg_m1 = reg_m, reg_m2 = reg_m, weights...))
 
                 @timeit to "d-sl" result = otrecod(data, SimpleLearning())

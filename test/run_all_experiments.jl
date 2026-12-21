@@ -78,6 +78,22 @@ esac
                 end
                 @test !isfile(joinpath(missing, "search.complete"))
                 @test !invoke("experiments", missing, "--confirm-parameters")
+
+                external = joinpath(tmp, "external")
+                csv = joinpath(tmp, "external.csv")
+                @test !invoke("experiments-external", external, "--confirm-parameters", csv)
+                @test !ispath(external)
+                write(csv, "scenario,reg\n1,0.001\n")
+                @test !invoke("experiments-external", external, "no-confirmation", csv)
+                @test !ispath(external)
+                @test invoke("experiments-external", external, "--confirm-parameters", csv)
+                @test Base.read(joinpath(external, "external_search.csv"), String) == Base.read(csv, String)
+                @test isfile(joinpath(external, "external_alpha_weights.jl"))
+                @test isfile(joinpath(external, "experiments", "parameter_presets.jl"))
+                @test isfile(joinpath(external, "experiments.complete"))
+                @test !isfile(joinpath(external, "search.complete"))
+                @test occursin("not validated by launcher", Base.read(joinpath(external, "status.log"), String))
+                @test !invoke("experiments-external", external, "--confirm-parameters", csv)
             end
         end
     end

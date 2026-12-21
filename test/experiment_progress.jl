@@ -16,6 +16,10 @@ end
     end
 
     @testset "Experiment worker allocation" begin
+        @test experiment_default_workers(; env = Dict{String, String}(), cpu_threads = 6, master_threads = 1) == 4
+        @test experiment_default_workers(;
+            env = Dict("SLURM_CPUS_PER_TASK" => "2"), cpu_threads = 6, master_threads = 1
+        ) == 1
         @test experiment_default_workers(; env = Dict{String, String}(), cpu_threads = 96, master_threads = 1) == 4
         @test experiment_default_workers(;
             env = Dict("SLURM_CPUS_PER_TASK" => "4"), cpu_threads = 96, master_threads = 1

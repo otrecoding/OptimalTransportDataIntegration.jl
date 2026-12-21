@@ -153,9 +153,9 @@ function best_parameters(method::Symbol, variable::Symbol, scenario::Int)
     else
         if variable == :continuous
             if scenario == 1
-                return 0.001, 0.001 # reg, reg_m
+                return 0.001, 0.01 # reg, reg_m
             else
-                return 0.001, 0.5 # reg, reg_m
+                return 0.01, 0.75 # reg, reg_m
             end
         else
             if scenario == 1

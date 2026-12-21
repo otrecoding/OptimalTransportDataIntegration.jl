@@ -58,9 +58,10 @@ threads and respects `SLURM_CPUS_PER_TASK` when set. It may fall to zero.
 Other scheduler or container CPU limits and available memory are not detected:
 choose an explicit worker count within the allocation and memory budget.
 For alpha-tuning scripts, pass the desired worker count as the final positional
-argument instead of `--workers`. For the 96-logical-CPU server, the command above
-uses four single-threaded workers conservatively; benchmark and increase the
-count only if the allocation and memory allow it. Running jobs are unchanged.
+argument instead of `--workers`. On a machine with six available logical CPUs,
+the command above uses four single-threaded workers plus the master; reduce
+the count if the actual allocation or memory budget requires it. Running jobs
+are unchanged.
 For example, launch alpha tuning with:
 
 ```sh
@@ -93,7 +94,11 @@ sort!(means, :mean_accuracy; rev = true)
 
 These are search-set simulation means, not an independent final accuracy
 estimate. Confirm a selected pair using fresh simulations with a different
-seed.
+seed. The continuous experiment presets were selected by mean overall accuracy
+from 100 simulations per candidate with seed `20261210`: `(reg, reg_m)` is
+`(0.001, 0.01)` for scenario 1 and `(0.01, 0.75)` for scenario 2. Both
+scenario 1 values are at the lower edges of the searched grid, while the
+scenario 2 `reg_m` is at its upper edge.
 
 [`experiments/best_reg_m.jl`](https://github.com/otrecoding/OptimalTransportDataIntegration.jl/blob/main/experiments/best_reg_m.jl)
 provides a narrower sensitivity experiment for continuous
@@ -142,7 +147,7 @@ scenario-specific presets used in the simulation documentation; despite its
 name, it does not run a search. For example,
 `best_parameters(:within, :continuous, 1)` returns `(1.0, 1.0)` for
 `(alpha, lambda)`, while `best_parameters(:between, :continuous, 2)` returns
-`(0.001, 0.5)` for `(reg, reg_m)`. These values are presets, not a general
+`(0.01, 0.75)` for `(reg, reg_m)`. These values are presets, not a general
 recommendation for arbitrary datasets.
 
 ## Scope and limitations

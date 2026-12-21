@@ -16,6 +16,8 @@ include("best_parameters_search.jl")
 
 include("run_all_experiments.jl")
 
+include("computing_time.jl")
+
 include("softmax_predictors.jl")
 
 include("revised_real_data.jl")

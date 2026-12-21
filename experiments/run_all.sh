@@ -6,21 +6,34 @@ usage() {
 Usage:
   bash experiments/run_all.sh search NEW_RUN_DIRECTORY --confirm-alpha
   bash experiments/run_all.sh experiments RUN_DIRECTORY --confirm-parameters
+  bash experiments/run_all.sh experiments-external NEW_RUN_DIRECTORY --confirm-parameters SEARCH_CSV
 
 Before search, select and configure the scenario weights in alpha_weights.jl.
+For an external search, review its CSV and configure alpha weights and presets
+before using experiments-external. It does not validate the CSV or selection.
 After search, review its CSV and configure the desired experiment presets.
 Neither stage selects or applies tuning results automatically.
 EOF
 }
 
-if [[ $# -ne 3 ]]; then usage; exit 2; fi
+if [[ $# -lt 3 || $# -gt 4 ]]; then usage; exit 2; fi
 stage=$1
 run_dir=$2
 confirmation=$3
-if [[ "$stage" != search && "$stage" != experiments ]]; then usage; exit 2; fi
+if [[ "$stage" != search && "$stage" != experiments && "$stage" != experiments-external ]]; then usage; exit 2; fi
+if [[ "$stage" == experiments-external && $# -ne 4 ]] ||
+   [[ "$stage" != experiments-external && $# -ne 3 ]]; then usage; exit 2; fi
 if [[ "$stage" == search && "$confirmation" != --confirm-alpha ]] ||
-   [[ "$stage" == experiments && "$confirmation" != --confirm-parameters ]]; then
+   [[ "$stage" != search && "$confirmation" != --confirm-parameters ]]; then
     usage; exit 2
+fi
+
+if [[ "$stage" == experiments-external ]]; then
+    external_csv=$4
+    [[ -f "$external_csv" && -r "$external_csv" && -s "$external_csv" ]] || {
+        echo "External search CSV must be a readable, nonempty file: $external_csv" >&2; exit 1
+    }
+    external_csv="$(cd -- "$(dirname -- "$external_csv")" && pwd -P)/$(basename -- "$external_csv")"
 fi
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -37,7 +50,7 @@ export MKL_NUM_THREADS=${MKL_NUM_THREADS:-1}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-1}
 export JULIA_LOAD_PATH="$repo_dir:$script_dir:${JULIA_LOAD_PATH:-@stdlib}"
 
-if [[ "$stage" == search ]]; then
+if [[ "$stage" == search || "$stage" == experiments-external ]]; then
     mkdir -- "$run_dir" || { echo "Run directory must be new: $run_dir" >&2; exit 1; }
 else
     [[ -d "$run_dir" ]] || { echo "Run directory not found: $run_dir" >&2; exit 1; }
@@ -79,12 +92,19 @@ if [[ "$stage" == search ]]; then
     touch "$run_dir/search.complete"
     echo "Review the search CSV and configure experiment presets before running the experiments stage."
 else
-    [[ -f "$run_dir/search.complete" && -f "$run_dir/search/best_parameters_between_continuous.csv" ]] || {
-        echo "A completed search in this run directory is required." >&2; exit 1
-    }
-    cmp -s "$script_dir/alpha_weights.jl" "$run_dir/search_alpha_weights.jl" || {
-        echo "Alpha weights changed since the search. Start a new search with the intended weights." >&2; exit 1
-    }
+    if [[ "$stage" == experiments ]]; then
+        [[ -f "$run_dir/search.complete" && -f "$run_dir/search/best_parameters_between_continuous.csv" ]] || {
+            echo "A completed search in this run directory is required." >&2; exit 1
+        }
+        cmp -s "$script_dir/alpha_weights.jl" "$run_dir/search_alpha_weights.jl" || {
+            echo "Alpha weights changed since the search. Start a new search with the intended weights." >&2; exit 1
+        }
+    else
+        cp -- "$external_csv" "$run_dir/external_search.csv"
+        cp -- "$script_dir/alpha_weights.jl" "$run_dir/external_alpha_weights.jl"
+        printf '[%s] EXTERNAL SEARCH: CSV copied from %s; selection and alpha compatibility manually confirmed, not validated by launcher\n' \
+            "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$external_csv" | tee -a "$run_dir/status.log"
+    fi
     mkdir -- "$run_dir/experiments" || {
         echo "Experiments already started in this run; refusing to overwrite results." >&2; exit 1
     }

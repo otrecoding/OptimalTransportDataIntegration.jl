@@ -23,6 +23,25 @@ continuous between-bases presets in `src/OptimalTransportDataIntegration.jl`
 bash experiments/run_all.sh experiments /path/to/new-run --confirm-parameters
 ```
 
+For a search completed on another machine, transfer its CSV and the checkout
+containing the selected `alpha_weights.jl` and `best_parameters` presets to
+this machine. Review the CSV and confirm those settings correspond to the
+intended search; neither copying a CSV nor the launcher selects parameters.
+To start the experiments in a **new** directory without rerunning the search:
+
+```sh
+bash experiments/run_all.sh experiments-external /path/to/new-run --confirm-parameters /path/to/completed-search.csv
+```
+
+This copies the external CSV and current alpha configuration into the run
+directory, records that their compatibility was manually confirmed, and saves
+the current presets with the experiment results. It does not validate the CSV
+or assert that the search ran in this directory. Alternatively, transfer an
+intact launcher-created search directory (including `search.complete`,
+`search_alpha_weights.jl` and the search CSV) and use the `experiments`
+command above; the alpha snapshot must match exactly. Preserve the checkout's
+uncommitted selected presets when transferring it.
+
 The second stage runs `best_reg_m`, sample ratio, sample size, covariate link,
 covariate shift, conditional distribution, reference methods and timing, in
 that order. It runs both discrete and continuous shift and conditional
@@ -34,11 +53,18 @@ There is no automatic resume: inspect failed output and run remaining scripts
 manually in fresh directories or start a new run. Do not remove a `.lock`
 unless the owning launcher has definitely stopped.
 
-The launcher defaults Julia, BLAS and OpenMP threads to one, and the search
-uses the existing allocation-aware default of up to four workers. Set
+The launcher defaults Julia, BLAS and OpenMP threads to one. On six available
+CPUs the search defaults to four single-threaded workers plus the master;
+the default is reduced for `SLURM_CPUS_PER_TASK` or larger configured thread
+counts. The CPU count may not reflect affinity or cgroup quotas: check the
+actual allocation and explicitly set a lower `OTDI_WORKERS` if necessary.
+Worker overrides are not automatically capped. Set
 `OTDI_WORKERS` (including `0`), `OTDI_WORKER_THREADS`, `JULIA_NUM_THREADS`,
 `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, or `OMP_NUM_THREADS` to override;
 `OTDI_SEARCH_NSIMULATIONS` and `OTDI_SEARCH_SEED` override search settings.
+`OTDI_WORKERS` applies to the launcher's search stage; alpha-tuning scripts
+accept their own positional worker override. The subsequent experiment steps
+run sequentially without distributed workers, and do not use `OTDI_WORKERS`.
 Allow enough allocated CPUs and memory. Each step retains its own existing
 simulation counts; these are expensive experiments. The launcher checks that
 the alpha configuration has not changed since the search, but confirmation is
